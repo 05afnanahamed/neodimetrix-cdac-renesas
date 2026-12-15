@@ -1,0 +1,25 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: 248 250 252; --surface: 255 255 255; --muted: 241 245 249; --line: 203 213 225;
+  --fg: 15 23 42; --sub: 71 85 105;
+  --accent: 15 118 110; --accent-fg: 255 255 255;           /* teal-700, 5.5:1 on white */
+  --danger: 185 28 28; --warn: 146 64 14; --ok: 22 101 52;   /* all >= 4.5:1 on white and on their 10% tints */
+  color-scheme: light;
+}
+.dark {
+  --bg: 2 6 23; --surface: 15 23 42; --muted: 30 41 59; --line: 71 85 105;
+  --fg: 241 245 249; --sub: 148 163 184;
+  --accent: 45 212 191; --accent-fg: 2 6 23;
+  --danger: 252 165 165; --warn: 252 211 77; --ok: 134 239 172;
+  color-scheme: dark;
+}
+html, body, #root { height: 100%; }
+body { @apply bg-bg text-fg font-sans text-body antialiased; }
+:focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 2px; border-radius: 4px; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+.skeleton { @apply animate-pulse rounded-md bg-muted; }
+.recharts-cartesian-grid line { stroke: rgb(var(--line)); stroke-opacity: .55; }
+.recharts-text { fill: rgb(var(--sub)); font-size: 12px; }

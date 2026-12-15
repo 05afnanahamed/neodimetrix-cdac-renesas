@@ -1,0 +1,12 @@
+HTTP/1.1 200 OK
+date: Mon, 14 Dec 2026 00:52:01 GMT
+cache-control: no-store
+content-length: 105
+content-type: text/plain; charset=utf-8
+Connection: close
+
+1,4
+1797207722,6150,601,26,0
+1797205922,6100,600,22,0
+1795395122,5700,590,-2,0
+1793580722,5200,580,-49,0

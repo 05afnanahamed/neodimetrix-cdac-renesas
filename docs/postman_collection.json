@@ -1,0 +1,564 @@
+{
+  "info": {
+    "name": "Neo Dimetrix API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Screening aid, not a diagnosis. Set baseUrl (ARIES: http://127.0.0.1:8000, RA6E2: http://127.0.0.1:8001) and deviceToken."
+  },
+  "item": [
+    {
+      "name": "Device API",
+      "item": [
+        {
+          "name": "Time (no auth)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/time",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "time"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('unix seconds', () => pm.expect(pm.response.text()).to.match(/^[0-9]+$/));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Batch ingest (ARIES style, z not computed)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{deviceToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/device/records",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "device",
+                "records"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"dev\":\"ARIES01\",\"mn\":9000,\"r\":[{\"seq\":101,\"bcn\":\"DEMO00000001\",\"sex\":1,\"w\":5200,\"l\":580,\"mode\":0,\"bat\":3870,\"z\":-32768,\"fl\":0,\"t\":1795185600,\"tq\":2,\"m\":101000,\"fw\":\"0.9.1\"},{\"seq\":102,\"bcn\":\"DEMO00000001\",\"sex\":1,\"w\":5600,\"l\":590,\"mode\":0,\"bat\":3870,\"z\":-32768,\"fl\":0,\"t\":1796395200,\"tq\":2,\"m\":102000,\"fw\":\"0.9.1\"}]}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('per-record acks', () => pm.expect(pm.response.json().r[0]).to.have.property('k'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Batch ingest (RA6E2 style, with device z)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{deviceToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/device/records",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "device",
+                "records"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"dev\":\"RA6E201\",\"mn\":9000,\"r\":[{\"seq\":101,\"bcn\":\"DEMO00000001\",\"sex\":1,\"w\":5200,\"l\":580,\"mode\":0,\"bat\":3870,\"z\":-49,\"fl\":0,\"t\":1795185600,\"tq\":2,\"m\":101000,\"fw\":\"0.9.1\"},{\"seq\":102,\"bcn\":\"DEMO00000001\",\"sex\":1,\"w\":5600,\"l\":590,\"mode\":0,\"bat\":3870,\"z\":-23,\"fl\":0,\"t\":1796395200,\"tq\":2,\"m\":102000,\"fw\":\"0.9.1\"}]}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Batch ingest, CSV acks",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{deviceToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/device/records?fmt=csv",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "device",
+                "records"
+              ],
+              "query": [
+                {
+                  "key": "fmt",
+                  "value": "csv"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"dev\":\"ARIES01\",\"mn\":9000,\"r\":[{\"seq\":101,\"bcn\":\"DEMO00000001\",\"sex\":1,\"w\":5200,\"l\":580,\"mode\":0,\"bat\":3870,\"z\":-32768,\"fl\":0,\"t\":1795185600,\"tq\":2,\"m\":101000,\"fw\":\"0.9.1\"},{\"seq\":102,\"bcn\":\"DEMO00000001\",\"sex\":1,\"w\":5600,\"l\":590,\"mode\":0,\"bat\":3870,\"z\":-32768,\"fl\":0,\"t\":1796395200,\"tq\":2,\"m\":102000,\"fw\":\"0.9.1\"}]}"
+            }
+          }
+        },
+        {
+          "name": "History (CSV, BCN in body)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{deviceToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/device/history?fmt=csv",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "device",
+                "history"
+              ],
+              "query": [
+                {
+                  "key": "fmt",
+                  "value": "csv"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"bcn\":\"DEMO00000001\",\"n\":4}"
+            }
+          }
+        },
+        {
+          "name": "History (JSON)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{deviceToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/device/history",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "device",
+                "history"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"bcn\":\"DEMO00000001\",\"n\":4}"
+            }
+          }
+        },
+        {
+          "name": "Roster (CSV)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{deviceToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/device/roster?fmt=csv&lim=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "device",
+                "roster"
+              ],
+              "query": [
+                {
+                  "key": "fmt",
+                  "value": "csv"
+                },
+                {
+                  "key": "lim",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Heartbeat",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{deviceToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/device/heartbeat",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "device",
+                "heartbeat"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"bat\":3850,\"q\":0,\"fw\":\"0.9.1\"}"
+            }
+          }
+        },
+        {
+          "name": "Bad token (expect 401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/device/records",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "device",
+                "records"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"dev\":\"ARIES01\",\"mn\":9000,\"r\":[{\"seq\":101,\"bcn\":\"DEMO00000001\",\"sex\":1,\"w\":5200,\"l\":580,\"mode\":0,\"bat\":3870,\"z\":-32768,\"fl\":0,\"t\":1795185600,\"tq\":2,\"m\":101000,\"fw\":\"0.9.1\"},{\"seq\":102,\"bcn\":\"DEMO00000001\",\"sex\":1,\"w\":5600,\"l\":590,\"mode\":0,\"bat\":3870,\"z\":-32768,\"fl\":0,\"t\":1796395200,\"tq\":2,\"m\":102000,\"fw\":\"0.9.1\"}]}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Staff API",
+      "item": [
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"admin@demo.local\",\"password\":\"ChangeMe!123\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('staffToken', pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "KPIs",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/stats/kpis",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "stats",
+                "kpis"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Children",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/children?lim=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "children"
+              ],
+              "query": [
+                {
+                  "key": "lim",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Alerts (open)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/alerts?status=open",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "alerts"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "open"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Devices",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/devices",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "devices"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Device QA",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/qa/device",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "qa",
+                "device"
+              ]
+            }
+          }
+        },
+        {
+          "name": "WHO curves (wfl, boys)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/who/curves?indicator=wfl&sex=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "who",
+                "curves"
+              ],
+              "query": [
+                {
+                  "key": "indicator",
+                  "value": "wfl"
+                },
+                {
+                  "key": "sex",
+                  "value": "1"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8000"
+    },
+    {
+      "key": "deviceToken",
+      "value": ""
+    },
+    {
+      "key": "staffToken",
+      "value": ""
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+POST /api/v1/device/heartbeat HTTP/1.1
+Host: 127.0.0.1:8002
+Connection: close
+Authorization: Bearer ndm_EXAMPLE_TOKEN_REDACTED
+Content-Type: application/json
+Content-Length: 31
+
+{"bat":3850,"q":0,"fw":"0.9.1"}

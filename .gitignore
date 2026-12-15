@@ -1,0 +1,11 @@
+.env
+*.db
+*.db-*
+__pycache__/
+.pytest_cache/
+node_modules/
+seed_tokens_*.txt
+sim_state_*.json
+backend/backups/
+firmware_kit/test_zscore
+firmware_kit/test_proto

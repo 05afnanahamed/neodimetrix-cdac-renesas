@@ -1,0 +1,8 @@
+POST /api/v1/device/records?fmt=csv HTTP/1.1
+Host: 127.0.0.1:8002
+Connection: close
+Authorization: Bearer ndm_EXAMPLE_TOKEN_REDACTED
+Content-Type: application/json
+Content-Length: 167
+
+{"dev":"RA6E201","mn":5000,"r":[{"seq":5,"bcn":"EX0000000001","sex":1,"w":6150,"l":601,"mode":0,"bat":3870,"z":25,"fl":0,"t":1797207722,"tq":2,"m":5000,"fw":"0.9.1"}]}

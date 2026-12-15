@@ -1,0 +1,46 @@
+# Two independent instances (own database, own secret key, own tokens) from one image.  (UNTESTED here: Docker was not available.)
+#   cp deploy/compose.env.example .env   # then edit the values
+#   docker compose up -d --build
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: nd
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./deploy/init-db.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U nd"], interval: 5s, retries: 10 }
+  aries:
+    build: .
+    restart: unless-stopped
+    depends_on: { db: { condition: service_healthy } }
+    environment:
+      NDM_PROJECT_PROFILE: aries_v3
+      NDM_INSTANCE_TITLE: Neo Dimetrix (ARIES v3)
+      NDM_DATABASE_URL: postgresql+psycopg://nd:${POSTGRES_PASSWORD}@db/nd_aries
+      NDM_SECRET_KEY: ${ARIES_SECRET}
+      NDM_ALLOW_PLAIN_HTTP: "false"
+      NDM_OTP_DEV_ECHO: ${OTP_DEV_ECHO:-false}
+      NDM_SEED_DEMO: ${SEED_DEMO:-false}
+  ra6e2:
+    build: .
+    restart: unless-stopped
+    depends_on: { db: { condition: service_healthy } }
+    environment:
+      NDM_PROJECT_PROFILE: ra6e2
+      NDM_INSTANCE_TITLE: Neo Dimetrix (RA6E2)
+      NDM_DATABASE_URL: postgresql+psycopg://nd:${POSTGRES_PASSWORD}@db/nd_ra6e2
+      NDM_SECRET_KEY: ${RA6E2_SECRET}
+      NDM_ALLOW_PLAIN_HTTP: "false"
+      NDM_OTP_DEV_ECHO: ${OTP_DEV_ECHO:-false}
+      NDM_SEED_DEMO: ${SEED_DEMO:-false}
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment: { ARIES_DOMAIN: "${ARIES_DOMAIN}", RA6E2_DOMAIN: "${RA6E2_DOMAIN}" }
+    volumes: ["./deploy/Caddyfile:/etc/caddy/Caddyfile:ro", "caddy_data:/data"]
+    depends_on: [aries, ra6e2]
+volumes: { pgdata: {}, caddy_data: {} }

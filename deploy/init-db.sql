@@ -1,0 +1,2 @@
+CREATE DATABASE nd_aries;
+CREATE DATABASE nd_ra6e2;

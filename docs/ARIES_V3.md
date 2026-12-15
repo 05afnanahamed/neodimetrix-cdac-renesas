@@ -1,0 +1,31 @@
+# ARIES v3 team: what to build against the server
+
+Board facts from your documents: THEJAS32 (VEGA ET1031, RV32IM, 100 MHz, **no FPU**), 256 KB SRAM, 3.3 V I/O, no on-board Wi-Fi.
+Your design: ESP8266 (AT firmware) on **UART1**, UART0 = USB console at 115200, FAT32 microSD on SPI, HX711, VL53L0X on I2C0, OLED on I2C1, keypad on 8 GPIO, buzzer/RGB LED on PWM, battery on 1 ADC.
+
+## Your instance
+- Server: the **ARIES instance** (`NDM_PROJECT_PROFILE=aries_v3`). Device platform in the portal: `aries_v3`. Your token only works there.
+- Read `DEVICE_INTEGRATION.md` first, then `firmware_kit/`.
+
+## What the ARIES firmware does differently (the "trend on the device" design)
+1. Before measuring a child: `POST /device/history?fmt=csv` with `{"bcn":"...","n":4}` (about 150 bytes back). Parse with `nd_parse_history_csv` (no JSON, no heap).
+2. Measure weight (g) and length (mm); integers only. Compute the local warning from history with integer maths: weight loss since the last visit, z drop >= 1.00 (use the server's `z_x100` values in the history), simple slope over 3-5 points. Thresholds must match the server config (server defaults in `app/config.py`, all labelled "needs clinical validation").
+3. You do **not** need the WHO table on the device: send `z=-32768`. The server computes the official z-score and flags. (If you want an instant SAM/MAM flag offline you may reuse `firmware_kit/nd_zscore.c`: it is 3.6 KB and needs no FPU.)
+4. Append the record to the SD queue and upload when online (rules in section 6 of the guide).
+
+## Memory (256 KB SRAM is generous)
+| Buffer | Suggested size |
+|---|---|
+| request body (20 records) | 4 KB |
+| response buffer | 1 KB (typical response is about 210 bytes) |
+| history rows | 10 x 12 bytes |
+
+## ESP8266 specifics to verify
+2.4 GHz only. `AT+CIPSEND` carries a limited number of bytes per call (VERIFY, often 2048): send long requests in several calls. TLS on the ESP8266 AT stack is limited (see checklist in section 12). Start with plain HTTP to a laptop on the same LAN (`NDM_ALLOW_PLAIN_HTTP=true`, run uvicorn with `--host 0.0.0.0` and open the Windows firewall for the port).
+
+## Acceptance tests (copy into your test plan)
+1. Known weights (e.g. 2.000 kg, 5.000 kg) read within tolerance; known distances give the right millimetres.
+2. Pull the Wi-Fi in the middle of an upload: no record lost, none duplicated in the portal.
+3. 45 offline records flush in 3 bursts; the queue file is empty afterwards; the portal shows 45 records.
+4. Reboot between measuring and sending: records keep unique `seq`; clock-less records show "(est.)" times.
+5. History pull for a child with 4 visits returns 4 rows; for a new child returns `count 0` and the visit still uploads.

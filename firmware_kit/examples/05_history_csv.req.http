@@ -1,0 +1,8 @@
+POST /api/v1/device/history?fmt=csv HTTP/1.1
+Host: 127.0.0.1:8002
+Connection: close
+Authorization: Bearer ndm_EXAMPLE_TOKEN_REDACTED
+Content-Type: application/json
+Content-Length: 28
+
+{"bcn":"EX0000000001","n":4}

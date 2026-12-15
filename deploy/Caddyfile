@@ -1,0 +1,8 @@
+# Automatic HTTPS (Let's Encrypt). TLS 1.2 and 1.3 are enabled by default.
+# VERIFY with the hardware team: some AT-command modules only support RSA certificates and a few cipher suites.
+{$ARIES_DOMAIN} {
+	reverse_proxy aries:8000
+}
+{$RA6E2_DOMAIN} {
+	reverse_proxy ra6e2:8000
+}
