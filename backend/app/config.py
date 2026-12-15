@@ -55,3 +55,12 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+
+# --- production guard: this repository is public, so its placeholder keys are public knowledge ---
+_PLACEHOLDERS = ("change-me", "dev-only")
+if not settings.allow_plain_http and (len(settings.secret_key) < 32 or any(p in settings.secret_key for p in _PLACEHOLDERS)):
+    raise RuntimeError(
+        "Refusing to start: NDM_ALLOW_PLAIN_HTTP is false (production mode) but NDM_SECRET_KEY is missing, short or a "
+        "placeholder. Set a unique random value of 32+ characters in the environment (never commit it)."
+    )
