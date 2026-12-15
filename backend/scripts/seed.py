@@ -1,7 +1,7 @@
 """Seed SYNTHETIC data only: facility, users, devices, 30 children with histories.
 Weights are derived from the imported WHO LMS tables (never hand-typed).
   python -m scripts.seed"""
-import math, random
+import math, os, random
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from sqlalchemy import select
@@ -14,7 +14,7 @@ from app.security import bcn_hash, encrypt, hash_password
 from app.services.ingest import _ages, process_batch
 
 rnd = random.Random(42)
-PW = "ChangeMe!123"
+PW = os.environ.get("NDM_DEMO_PASSWORD", "ChangeMe!123")  # set NDM_DEMO_PASSWORD on any public deployment
 
 
 def zs_for(kind, n):
