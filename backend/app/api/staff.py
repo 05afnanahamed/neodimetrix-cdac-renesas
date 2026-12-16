@@ -17,6 +17,8 @@ NOTICE = "Screening aid, not a diagnosis."
 
 
 def audit(session, actor, action, entity="", eid="", ip=""):
+    if str(actor).startswith("guest@"):
+        return  # anonymous demo visitors cannot write anything, so they are not audited
     session.add(AuditLog(actor=actor, action=action, entity=entity, entity_id=str(eid), ip_hash=ip))
 
 
@@ -42,6 +44,7 @@ def need(*roles):
 
 
 STAFF = ("admin", "clinician", "field_worker")
+VIEW = STAFF + ("guest",)   # read-only endpoints: the public-demo guest may call these, never a write endpoint
 
 
 class Login(BaseModel):
@@ -68,6 +71,41 @@ def login(b: Login, request: Request, session: Session = Depends(get_session)):
 def me(u: User = Depends(current_user)):
     return {"id": u.id, "email": u.email, "role": u.role, "locale": u.locale,
             "instance": settings.instance_title, "profile": settings.project_profile, "notice": NOTICE}
+
+
+GUEST_EMAIL = "guest@demo.invalid"
+
+
+@router.post("/auth/guest")
+def guest_login(request: Request, session: Session = Depends(get_session)):
+    """No-password READ-ONLY demo access. Exists only when NDM_PUBLIC_DEMO=true."""
+    if not settings.public_demo:
+        raise HTTPException(404, "demo mode is off")
+    ip = ip_hash(request.client.host if request.client else "?")
+    if not limiter.allow("guest:" + ip, 30):
+        raise HTTPException(429, "too many attempts, wait a minute")
+    u = session.scalar(select(User).where(User.email == GUEST_EMAIL))
+    if not u:
+        u = User(email=GUEST_EMAIL, pw_hash=hash_password(new_token()), role="guest")  # random password nobody knows
+        session.add(u)
+        session.commit()
+    return {"access_token": make_jwt(u.id, "guest"), "role": "guest", "notice": NOTICE}
+
+
+@router.get("/public/info", tags=["public"])
+def public_info(session: Session = Depends(get_session)):
+    """What the landing page may show without logging in. Counts only when demo mode is on (synthetic data)."""
+    out = {"title": settings.instance_title, "profile": settings.project_profile, "demo": settings.public_demo}
+    if settings.public_demo:
+        out["children"] = session.scalar(select(func.count()).select_from(Child))
+        out["screenings"] = session.scalar(select(func.count()).select_from(Measurement))
+        out["devices"] = session.scalar(select(func.count()).select_from(Device))
+        for c in session.scalars(select(Child).where(Child.consent == True, Child.dob.is_not(None)).order_by(Child.id).limit(50)):  # noqa: E712
+            b = decrypt(c.bcn_enc)
+            if b.startswith("SYN"):   # only ever a SYNTHETIC child
+                out["parent_demo"] = {"bcn": b, "dob": c.dob.isoformat()}
+                break
+    return out
 
 
 # ---- devices (admin) ----
@@ -111,7 +149,7 @@ def add_device(b: DevIn, u: User = Depends(need("admin")), session: Session = De
 
 
 @router.get("/devices")
-def list_devices(u: User = Depends(need(*STAFF)), session: Session = Depends(get_session)):
+def list_devices(u: User = Depends(need(*VIEW)), session: Session = Depends(get_session)):
     t = now()
     return [{**_dev_out(d), "online": bool(d.last_seen and t - d.last_seen < 900)} for d in session.scalars(select(Device))]
 
@@ -144,7 +182,7 @@ def _child_row(c):
 
 @router.get("/children")
 def children(q: str = "", status: str = "", trend: bool | None = None, sort: str = "recent", lim: int = 50,
-             off: int = 0, u: User = Depends(need(*STAFF)), session: Session = Depends(get_session)):
+             off: int = 0, u: User = Depends(need(*VIEW)), session: Session = Depends(get_session)):
     st = select(Child)
     if q:
         st = st.where(or_(Child.bcn_last4 == q.strip()[-4:], Child.guardian_name.ilike(f"%{q}%")))
@@ -159,13 +197,15 @@ def children(q: str = "", status: str = "", trend: bool | None = None, sort: str
 
 
 @router.get("/children/{cid}")
-def child(cid: int, request: Request, u: User = Depends(need(*STAFF)), session: Session = Depends(get_session)):
+def child(cid: int, request: Request, u: User = Depends(need(*VIEW)), session: Session = Depends(get_session)):
     c = session.get(Child, cid) or (_ for _ in ()).throw(HTTPException(404))
     ms = session.scalars(select(Measurement).where(Measurement.child_id == cid).order_by(Measurement.measured_at_est)).all()
     audit(session, u.email, "child_view", "child", cid)
     session.commit()
-    return {**_child_row(c), "bcn": decrypt(c.bcn_enc), "gestational_age_weeks": c.gestational_age_weeks,
-            "guardian_name": c.guardian_name, "guardian_contact": c.guardian_contact, "consent": c.consent,
+    guest = u.role == "guest"
+    return {**_child_row(c), "bcn": mask_bcn(decrypt(c.bcn_enc)) if guest else decrypt(c.bcn_enc),
+            "gestational_age_weeks": c.gestational_age_weeks,
+            "guardian_name": "" if guest else c.guardian_name, "guardian_contact": "" if guest else c.guardian_contact, "consent": c.consent,
             "facility_id": c.facility_id, "notice": NOTICE,
             "measurements": [{"id": m.id, "t": m.measured_at_est, "w": m.w, "l": m.l, "mode": m.mode, "z_srv": m.z_srv,
                               "z_wfa": m.z_wfa, "z_lhfa": m.z_lhfa, "age_days": m.age_days,
@@ -264,7 +304,7 @@ class NoteIn(BaseModel):
 
 
 @router.get("/children/{cid}/notes")
-def notes(cid: int, u: User = Depends(need(*STAFF)), session: Session = Depends(get_session)):
+def notes(cid: int, u: User = Depends(need(*VIEW)), session: Session = Depends(get_session)):
     rows = session.execute(select(FollowupNote, User.email).join(User, User.id == FollowupNote.author_id)
                            .where(FollowupNote.child_id == cid).order_by(FollowupNote.created_at.desc())).all()
     return [{"id": n.id, "text": n.text, "author": e, "created_at": n.created_at} for n, e in rows]
@@ -285,7 +325,7 @@ def add_note(cid: int, b: NoteIn, u: User = Depends(need(*STAFF)), session: Sess
 
 
 @router.get("/who/curves")
-def who_curves(indicator: str, sex: int, u: User = Depends(need(*STAFF, "parent")), session: Session = Depends(get_session)):
+def who_curves(indicator: str, sex: int, u: User = Depends(need(*VIEW, "parent")), session: Session = Depends(get_session)):
     c = who.curves(session, indicator, sex)
     if c is None:
         raise HTTPException(404, f"WHO table '{indicator}' for sex {sex} is not loaded")
@@ -293,12 +333,12 @@ def who_curves(indicator: str, sex: int, u: User = Depends(need(*STAFF, "parent"
 
 
 @router.get("/facilities")
-def facilities(u: User = Depends(need(*STAFF)), session: Session = Depends(get_session)):
+def facilities(u: User = Depends(need(*VIEW)), session: Session = Depends(get_session)):
     return [{"id": f.id, "name": f.name, "district": f.district, "state": f.state} for f in session.scalars(select(Facility))]
 
 
 @router.get("/measurements/recent")
-def recent(lim: int = 12, u: User = Depends(need(*STAFF)), session: Session = Depends(get_session)):
+def recent(lim: int = 12, u: User = Depends(need(*VIEW)), session: Session = Depends(get_session)):
     rows = session.execute(select(Measurement, Child, Device).join(Child, Child.id == Measurement.child_id)
                            .join(Device, Device.id == Measurement.device_id)
                            .order_by(Measurement.received_at.desc(), Measurement.id.desc()).limit(min(lim, 50))).all()
@@ -352,7 +392,7 @@ class AlertPatch(BaseModel):
 
 
 @router.get("/alerts")
-def alerts(status: str = "open", u: User = Depends(need(*STAFF)), session: Session = Depends(get_session)):
+def alerts(status: str = "open", u: User = Depends(need(*VIEW)), session: Session = Depends(get_session)):
     rows = session.execute(select(Alert, Child).join(Child, Child.id == Alert.child_id).where(Alert.status == status)
                            .order_by(Alert.created_at.desc()).limit(200)).all()
     return [{"id": a.id, "child_id": a.child_id, "bcn_masked": mask_bcn(decrypt(c.bcn_enc)), "type": a.type,
@@ -380,7 +420,7 @@ def patch_alert(aid: int, b: AlertPatch, u: User = Depends(need("admin", "clinic
 
 # ---- KPIs and Device QA ----
 @router.get("/stats/kpis")
-def kpis(u: User = Depends(need(*STAFF)), session: Session = Depends(get_session)):
+def kpis(u: User = Depends(need(*VIEW)), session: Session = Depends(get_session)):
     t = now()
     off = settings.tz_offset_min * 60
     day0 = ((t + off) // 86400) * 86400 - off
@@ -399,7 +439,7 @@ def kpis(u: User = Depends(need(*STAFF)), session: Session = Depends(get_session
 
 
 @router.get("/qa/device")
-def device_qa(u: User = Depends(need("admin", "clinician")), session: Session = Depends(get_session)):
+def device_qa(u: User = Depends(need("admin", "clinician", "guest")), session: Session = Depends(get_session)):
     rows = session.execute(select(Measurement, Device).join(Device, Device.id == Measurement.device_id)
                            .where(Measurement.z_dev != -32768, Measurement.z_srv.is_not(None))).all()
     per = {}

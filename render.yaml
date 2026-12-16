@@ -18,12 +18,14 @@ services:
         value: "false"
       - key: NDM_OTP_DEV_ECHO
         value: "true"        # DEMO ONLY: shows the parent OTP on screen (no SMS provider yet). Set "false" for real use.
+      - key: NDM_PUBLIC_DEMO
+        value: "true"        # DEMO ONLY: no-password READ-ONLY guest login. Set "false" for real data.
       - key: NDM_SECRET_KEY
         generateValue: true  # random, unique per service
       - key: NDM_DATABASE_URL
         sync: false          # you paste the Neon connection string in the Render dashboard
       - key: NDM_DEMO_PASSWORD
-        sync: false          # you choose the demo password in the Render dashboard
+        generateValue: true  # random admin/doctor/field password; read it in Render > Environment
   - type: web
     name: neodimetrix-ra6e2
     runtime: python
@@ -42,9 +44,11 @@ services:
         value: "false"
       - key: NDM_OTP_DEV_ECHO
         value: "true"        # DEMO ONLY: shows the parent OTP on screen (no SMS provider yet). Set "false" for real use.
+      - key: NDM_PUBLIC_DEMO
+        value: "true"        # DEMO ONLY: no-password READ-ONLY guest login. Set "false" for real data.
       - key: NDM_SECRET_KEY
         generateValue: true  # random, unique per service
       - key: NDM_DATABASE_URL
         sync: false          # you paste the Neon connection string in the Render dashboard
       - key: NDM_DEMO_PASSWORD
-        sync: false          # you choose the demo password in the Render dashboard
+        generateValue: true  # random admin/doctor/field password; read it in Render > Environment

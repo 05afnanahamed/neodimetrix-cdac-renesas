@@ -1,7 +1,7 @@
 // Smoke test: renders every page against a RUNNING backend (seeded ARIES or RA6E2 instance) and fails on runtime errors.
 //   (backend) uvicorn app.main:app --port 8000     (web) npm run test:smoke
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import React from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -33,7 +33,25 @@ const errs: any[] = [];
 vi.spyOn(console, "error").mockImplementation((...a) => { errs.push(a); });
 
 describe("portal smoke", () => {
-  it("login page", async () => { token.clear(); app("/"); await screen.findByText(/Health staff sign in/); });
+  it("visitors land on the public page, then the staff login page", async () => {
+    token.clear(); app("/"); await screen.findByText(/Catch child under-nutrition earlier/); await screen.findAllByText(/Open the live demo/);
+    cleanup(); app("/login"); await screen.findByText(/Health staff sign in/);
+  });
+  it("one click opens a read-only demo with no password", async () => {
+    token.clear(); app("/welcome");
+    fireEvent.click((await screen.findAllByText(/Open the live demo/))[0]);
+    await screen.findByText("Screenings today", {}, { timeout: 8000 });
+    await screen.findByText(/Read-only demo with synthetic data/);
+    expect(screen.queryByText(/Pre-register child/)).toBeNull();                 // no write controls for guests
+    await waitFor(() => expect(screen.getAllByText(/Moderate|Severe|Trend/).length).toBeGreaterThan(0), { timeout: 5000 });
+    expect(screen.queryAllByText("Acknowledge").length).toBe(0);
+    cleanup(); app("/children"); await screen.findByRole("heading", { name: "Children", level: 1 });
+    expect(screen.queryByText(/Pre-register child/)).toBeNull();
+    const list = await api<any>("/children?lim=1"); cleanup(); app(`/children/${list.items[0].id}`);
+    await screen.findByText("Visit history", {}, { timeout: 8000 });
+    expect(screen.queryByText("Edit profile")).toBeNull(); expect(screen.queryByLabelText("New follow-up note")).toBeNull();
+    token.clear();
+  });
   it("staff pages render with real data", async () => {
     const r = await api<any>("/auth/login", { method: "POST", body: { email: "admin@demo.local", password: "ChangeMe!123" }, auth: false });
     token.set(r.access_token);

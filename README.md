@@ -13,6 +13,11 @@ run_all.bat                      (starts both servers in two windows and runs th
 Open **http://127.0.0.1:8000** (ARIES) and **http://127.0.0.1:8001** (RA6E2). Staff login `admin@demo.local` / `ChangeMe!123` (also `doctor@demo.local`, `field@demo.local`). Parent view: `/parent` (the demo BCN + date of birth are in `backend\seed_tokens_*.txt`). API docs: `/docs`.
 Run the tests: `run_tests.bat` (backend) · `cd firmware_kit && make test` (C code) · portal smoke test: `cd web && npm install && npm run test:smoke` (needs a running server). No Node.js is needed to *use* the portal: the built app is in `web/dist` and served by the backend.
 
+## Public link (nobody has to run anything)
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/05afnanahamed/neodimetrix-cdac-renesas)
+
+Step-by-step (no commands): `docs/PUBLIC_LINK.md`. The hosted site has a landing page and an **Open the live demo** button (read-only, no password, synthetic data).
+
 ## What is in the box
 | Folder | Contents |
 |---|---|

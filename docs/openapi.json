@@ -423,6 +423,47 @@
     }
    }
   },
+  "/api/v1/auth/guest": {
+   "post": {
+    "tags": [
+     "staff"
+    ],
+    "summary": "Guest Login",
+    "description": "No-password READ-ONLY demo access. Exists only when NDM_PUBLIC_DEMO=true.",
+    "operationId": "guest_login_api_v1_auth_guest_post",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/public/info": {
+   "get": {
+    "tags": [
+     "staff",
+     "public"
+    ],
+    "summary": "Public Info",
+    "description": "What the landing page may show without logging in. Counts only when demo mode is on (synthetic data).",
+    "operationId": "public_info_api_v1_public_info_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/devices": {
    "post": {
     "tags": [

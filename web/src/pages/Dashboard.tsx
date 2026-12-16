@@ -3,6 +3,7 @@ import { Baby, BellOff, Cpu, Plus } from "lucide-react";
 import { Link } from "react-router-dom";
 import { api } from "../lib/api";
 import { ago, lagText, z2 } from "../lib/format";
+import { useAuth } from "../lib/auth";
 import { Button, Card, EmptyState, InfoPopover, PageTitle, Skeleton, StatusBadge, useToast } from "../components/ui";
 
 const kpi = (label: string, value: any, sub?: string, tone = "text-fg", info?: string) => (
@@ -14,7 +15,7 @@ const kpi = (label: string, value: any, sub?: string, tone = "text-fg", info?: s
 );
 
 export function AlertRow({ a }: { a: any }) {
-  const qc = useQueryClient(); const toast = useToast();
+  const qc = useQueryClient(); const toast = useToast(); const { readOnly } = useAuth();
   const ack = useMutation({
     mutationFn: () => api(`/alerts/${a.id}`, { method: "PATCH", body: { status: "acknowledged" } }),
     onMutate: async () => {                                  // optimistic: remove from the open list instantly
@@ -33,19 +34,20 @@ export function AlertRow({ a }: { a: any }) {
       <StatusBadge status={badge} />
       <Link className="font-medium text-accent underline" to={`/children/${a.child_id}`}>{a.bcn_masked}</Link>
       <span className="text-caption text-sub">z {z2(a.last_z)} · {a.last_w ? (a.last_w / 1000).toFixed(2) + " kg" : ""} · {ago(a.created_at)}</span>
-      {a.status === "open" && <Button v="outline" className="ml-auto" onClick={() => ack.mutate()}>Acknowledge</Button>}
+      {a.status === "open" && !readOnly && <Button v="outline" className="ml-auto" onClick={() => ack.mutate()}>Acknowledge</Button>}
     </li>
   );
 }
 
 export default function Dashboard() {
+  const { readOnly } = useAuth();
   const k = useQuery({ queryKey: ["kpis"], queryFn: () => api("/stats/kpis") });
   const al = useQuery({ queryKey: ["alerts", "open"], queryFn: () => api<any[]>("/alerts?status=open") });
   const rc = useQuery({ queryKey: ["recent"], queryFn: () => api<any[]>("/measurements/recent?lim=8") });
   const d = k.data;
   return (
     <>
-      <PageTitle title="Dashboard"><Link to="/children?new=1"><Button><Plus size={16} aria-hidden /> Pre-register child</Button></Link></PageTitle>
+      <PageTitle title="Dashboard">{!readOnly && <Link to="/children?new=1"><Button><Plus size={16} aria-hidden /> Pre-register child</Button></Link>}</PageTitle>
       <section aria-label="Key numbers" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
         {k.isLoading ? Array.from({ length: 5 }).map((_, i) => <Card key={i}><Skeleton className="mb-2 h-4 w-24" /><Skeleton className="h-10 w-16" /></Card>) : d && <>
           {kpi("Screenings today", d.screenings_today, `${d.children_total} children registered`)}

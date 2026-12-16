@@ -15,7 +15,7 @@ const D: Record<Lang, Record<string, string>> = {
     chart_title: "Weight over time", chart_x: "Date of check", chart_y: "Weight (kg)", chart_sum: "Latest weight",
     notice: "This is a screening aid, not a diagnosis. Please talk to your health worker.",
     sign_out: "Sign out", language: "Language", error_login: "Those details did not work. Please check and try again.",
-    staff: "Health staff sign in", points: "checks", first: "First weight", change_w: "Change",
+    staff: "Health staff sign in", demo_fill: "Fill in the demo child", points: "checks", first: "First weight", change_w: "Change",
   },
   ta: {
     title: "என் குழந்தையின் வளர்ச்சி", subtitle: "பெற்றோருக்கான எளிய வளர்ச்சி பார்வை",
@@ -29,7 +29,7 @@ const D: Record<Lang, Record<string, string>> = {
     chart_title: "காலப்போக்கில் எடை", chart_x: "பரிசோதனை தேதி", chart_y: "எடை (கி.கி)", chart_sum: "சமீபத்திய எடை",
     notice: "இது ஒரு ஆரம்பக் கண்காணிப்பு உதவி மட்டுமே, மருத்துவ நோயறிதல் அல்ல. உங்கள் சுகாதாரப் பணியாளருடன் பேசுங்கள்.",
     sign_out: "வெளியேறு", language: "மொழி", error_login: "இந்த விவரங்கள் பொருந்தவில்லை. சரிபார்த்து மீண்டும் முயலவும்.",
-    staff: "சுகாதாரப் பணியாளர் உள்நுழைவு", points: "பரிசோதனைகள்", first: "முதல் எடை", change_w: "மாற்றம்",
+    staff: "சுகாதாரப் பணியாளர் உள்நுழைவு", demo_fill: "டெமோ குழந்தையின் விவரங்களை நிரப்பு", points: "பரிசோதனைகள்", first: "முதல் எடை", change_w: "மாற்றம்",
   },
   hi: {
     title: "मेरे बच्चे का विकास", subtitle: "माता-पिता के लिए आसान विकास जाँच",
@@ -43,7 +43,7 @@ const D: Record<Lang, Record<string, string>> = {
     chart_title: "समय के साथ वज़न", chart_x: "जाँच की तारीख", chart_y: "वज़न (किग्रा)", chart_sum: "ताज़ा वज़न",
     notice: "यह केवल एक स्क्रीनिंग सहायता है, निदान नहीं। कृपया अपने स्वास्थ्य कार्यकर्ता से बात करें।",
     sign_out: "साइन आउट", language: "भाषा", error_login: "ये विवरण सही नहीं हैं। कृपया जाँचकर फिर कोशिश करें।",
-    staff: "स्वास्थ्य कर्मचारी साइन इन", points: "जाँचें", first: "पहला वज़न", change_w: "बदलाव",
+    staff: "स्वास्थ्य कर्मचारी साइन इन", demo_fill: "डेमो बच्चे का विवरण भरें", points: "जाँचें", first: "पहला वज़न", change_w: "बदलाव",
   },
 };
 const Ctx = createContext<{ lang: Lang; setLang: (l: Lang) => void; t: (k: string) => string }>(null as any);

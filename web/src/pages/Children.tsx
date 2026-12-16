@@ -49,11 +49,12 @@ export default function Children() {
   const creating = sp.get("new") === "1";
   const closeNew = () => { sp.delete("new"); setSp(sp); };
   const canExport = me?.role === "admin" || me?.role === "clinician";
+  const readOnly = me?.role === "guest";
   return (
     <>
       <PageTitle title="Children">
         {canExport && <Button v="outline" onClick={() => download("/export/children.csv", "children.csv").catch(() => toast("Export failed", "err"))}><Download size={16} aria-hidden /> Export CSV</Button>}
-        <Button onClick={() => { sp.set("new", "1"); setSp(sp); }}><Plus size={16} aria-hidden /> Pre-register child</Button>
+        {!readOnly && <Button onClick={() => { sp.set("new", "1"); setSp(sp); }}><Plus size={16} aria-hidden /> Pre-register child</Button>}
       </PageTitle>
       <Card className="mb-4 grid gap-4 md:grid-cols-[1fr_auto_auto_auto]">
         <div className="relative"><Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-sub" aria-hidden />
@@ -65,7 +66,7 @@ export default function Children() {
       </Card>
       {data.isLoading ? <div className="grid gap-2">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-12" />)}</div>
         : !data.data?.items.length ? <EmptyState icon={<Users size={32} />} title="No children match" text="Try clearing the filters, or pre-register a child so the device roster knows their sex and date of birth."
-          action={<Button onClick={() => { sp.set("new", "1"); setSp(sp); }}><Plus size={16} aria-hidden /> Pre-register child</Button>} />
+          action={readOnly ? undefined : <Button onClick={() => { sp.set("new", "1"); setSp(sp); }}><Plus size={16} aria-hidden /> Pre-register child</Button>} />
         : <>
           <div className="hidden md:block"><TableWrap><table className="w-full text-body">
             <thead><tr><th className={th}>Child (BCN)</th><th className={th}>Sex</th><th className={th}>Last visit</th><th className={th}>Weight kg</th><th className={th}>Length cm</th><th className={th}>z</th><th className={th}>Status</th></tr></thead>

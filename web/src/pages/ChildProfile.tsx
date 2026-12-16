@@ -4,6 +4,7 @@ import { AlertTriangle, ArrowLeft, Download, NotebookPen, Pencil } from "lucide-
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, download } from "../lib/api";
+import { useAuth } from "../lib/auth";
 import { fmtDate, fmtDateTime, kg, sexText, z2 } from "../lib/format";
 import { GrowthChart, Pt } from "../components/GrowthChart";
 import { Button, Card, EmptyState, InfoPopover, Modal, Skeleton, StatusBadge, TableWrap, td, th, useToast } from "../components/ui";
@@ -19,7 +20,7 @@ function Chart({ ind, sex, pts, xLabel, yLabel, title, unit, summary }: { ind: s
 }
 
 export default function ChildProfile() {
-  const { id } = useParams(); const qc = useQueryClient(); const toast = useToast();
+  const { id } = useParams(); const qc = useQueryClient(); const toast = useToast(); const { readOnly } = useAuth();
   const [edit, setEdit] = useState(false); const [note, setNote] = useState("");
   const q = useQuery({ queryKey: ["child", id], queryFn: () => api<any>(`/children/${id}`) });
   const notes = useQuery({ queryKey: ["notes", id], queryFn: () => api<any[]>(`/children/${id}/notes`) });
@@ -56,14 +57,14 @@ export default function ChildProfile() {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button v="outline" onClick={() => setEdit(true)}><Pencil size={16} aria-hidden /> Edit profile</Button>
+          {!readOnly && <Button v="outline" onClick={() => setEdit(true)}><Pencil size={16} aria-hidden /> Edit profile</Button>}
           <Button v="outline" onClick={() => download(`/children/${id}/export.csv`, `child_${id}.csv`).catch(() => toast("Export failed", "err"))}><Download size={16} aria-hidden /> CSV</Button>
           <Button onClick={() => download(`/children/${id}/report.pdf`, `child_${id}_report.pdf`).catch(() => toast("Export failed", "err"))}><Download size={16} aria-hidden /> PDF report</Button>
         </div>
       </div>
       {c.is_stub && <Card className="mb-4 flex flex-wrap items-center gap-4 border-warn/50 bg-warn/10">
         <AlertTriangle className="text-warn" aria-hidden /><span className="flex-1">This child was created from a device record. Add <b>sex</b> and <b>date of birth</b> so WHO z-scores and age-based charts are correct.</span>
-        <Button onClick={() => setEdit(true)}>Complete profile</Button></Card>}
+        {!readOnly && <Button onClick={() => setEdit(true)}>Complete profile</Button>}</Card>}
       <section aria-label="Latest measurement" className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[["Weight", last ? `${kg(last.w)} kg` : "-", fmtDate(last?.t)], ["Length", last ? `${(last.l / 10).toFixed(1)} cm` : "-", last?.mode ? "standing" : "recumbent"],
           [`z (${primary === "wfh" ? "weight-for-height" : "weight-for-length"})`, z2(last?.z_srv), last?.note && last.note !== "ok" ? last.note : "WHO LMS"],
@@ -95,10 +96,10 @@ export default function ChildProfile() {
           </tr>))}</tbody></table></TableWrap>
       <h2 className="mb-2 mt-6 text-title">Follow-up notes</h2>
       <Card>
-        <form onSubmit={(e) => { e.preventDefault(); if (note.trim()) addNote.mutate(note.trim()); }} className="mb-4 flex flex-wrap gap-2">
+        {!readOnly && <form onSubmit={(e) => { e.preventDefault(); if (note.trim()) addNote.mutate(note.trim()); }} className="mb-4 flex flex-wrap gap-2">
           <input aria-label="New follow-up note" className="min-h-11 flex-1 rounded-md border border-line bg-surface px-4" placeholder="e.g. Counselled caregiver on feeding; revisit in 2 weeks" value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} />
           <Button type="submit" disabled={!note.trim()}><NotebookPen size={16} aria-hidden /> Add note</Button>
-        </form>
+        </form>}
         {notes.data?.length ? <ul className="grid gap-2">{notes.data.map((n) => <li key={n.id} className="rounded-md bg-muted p-2"><div>{n.text}</div><div className="text-caption text-sub">{n.author} · {fmtDateTime(n.created_at)}</div></li>)}</ul>
           : <p className="text-sub">No notes yet. Add the first follow-up action above.</p>}
       </Card>

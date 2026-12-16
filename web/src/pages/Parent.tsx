@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, HelpCircle } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api } from "../lib/api";
@@ -32,6 +32,8 @@ const Shell = ({ children }: { children: React.ReactNode }) => {
 export function ParentLogin() {
   const { t } = useT(); const { setSession } = useAuth(); const nav = useNavigate();
   const [bcn, setBcn] = useState(""); const [dob, setDob] = useState(""); const [code, setCode] = useState("");
+  const [demo, setDemo] = useState<{ bcn: string; dob: string } | null>(null);
+  useEffect(() => { api("/public/info", { auth: false }).then((i: any) => i.parent_demo && setDemo(i.parent_demo)).catch(() => {}); }, []);
   const [step, setStep] = useState(1); const [dev, setDev] = useState(""); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   const send = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setErr("");
@@ -51,6 +53,7 @@ export function ParentLogin() {
             <Field label={t("dob")}><Input required type="date" value={dob} onChange={(e) => setDob(e.target.value)} /></Field>
             {err && <div role="alert" className="text-danger">{err}</div>}
             <Button type="submit" disabled={busy} className="text-title">{t("send_code")}</Button>
+            {demo && <Button type="button" v="outline" onClick={() => { setBcn(demo.bcn); setDob(demo.dob); }}>{t("demo_fill")}</Button>}
           </form>
         ) : (
           <form onSubmit={verify} className="grid gap-4">

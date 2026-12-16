@@ -36,7 +36,7 @@ function Nav({ onNav }: { onNav?: () => void }) {
 }
 
 export function AppShell() {
-  const { me, logout } = useAuth();
+  const { me, logout, readOnly } = useAuth();
   const [drawer, setDrawer] = useState(false);
   const [dark, setDark] = useState(() => localStorage.getItem("ndm_theme") === "dark" || (!localStorage.getItem("ndm_theme") && matchMedia("(prefers-color-scheme: dark)").matches));
   useEffect(() => { document.documentElement.classList.toggle("dark", dark); localStorage.setItem("ndm_theme", dark ? "dark" : "light"); }, [dark]);
@@ -51,7 +51,7 @@ export function AppShell() {
       <div className="mt-auto grid gap-2">
         <div className="rounded-md bg-muted p-2 text-caption text-sub">{me?.email}<br />Role: {me?.role}</div>
         <Button v="outline" onClick={() => setDark(!dark)} aria-pressed={dark}>{dark ? <Sun size={16} aria-hidden /> : <Moon size={16} aria-hidden />} {dark ? "Light" : "Dark"} mode</Button>
-        <Button v="ghost" onClick={logout}><LogOut size={16} aria-hidden /> Sign out</Button>
+        <Button v="ghost" onClick={logout}><LogOut size={16} aria-hidden /> {readOnly ? "Leave demo" : "Sign out"}</Button>
       </div>
     </div>
   );
@@ -78,6 +78,7 @@ export function AppShell() {
             <Radio size={14} className={live ? "text-ok" : "text-sub"} aria-hidden /> {live ? "Live" : "Polling"}
           </span>
         </header>
+        {readOnly && <div role="status" className="border-b border-warn/40 bg-warn/10 px-4 py-2 text-caption text-warn">Read-only demo with synthetic data: look around freely, nothing can be changed. <button className="font-semibold underline" onClick={logout}>Staff sign in</button></div>}
         <main id="main" className="mx-auto w-full max-w-7xl flex-1 p-4 md:p-8"><Outlet /></main>
       </div>
     </div>

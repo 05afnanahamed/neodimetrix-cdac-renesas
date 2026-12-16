@@ -8,7 +8,7 @@ from ..clinical import who
 from ..db import get_session
 from ..models import Child, Measurement, User
 from ..security import decrypt, mask_bcn
-from .staff import NOTICE, STAFF, audit, need
+from .staff import NOTICE, STAFF, VIEW, audit, need
 
 router = APIRouter(tags=["export"])
 
@@ -32,7 +32,7 @@ def _csv(rows, name):
 
 
 @router.get("/children/{cid}/export.csv")
-def child_csv(cid: int, u: User = Depends(need(*STAFF)), session: Session = Depends(get_session)):
+def child_csv(cid: int, u: User = Depends(need(*VIEW)), session: Session = Depends(get_session)):
     c = session.get(Child, cid) or (_ for _ in ()).throw(HTTPException(404))
     ms = session.scalars(select(Measurement).where(Measurement.child_id == cid).order_by(Measurement.measured_at_est)).all()
     audit(session, u.email, "export_child_csv", "child", cid)
@@ -60,7 +60,7 @@ def all_csv(u: User = Depends(need("admin", "clinician")), session: Session = De
 
 
 @router.get("/children/{cid}/report.pdf")
-def child_pdf(cid: int, u: User = Depends(need(*STAFF)), session: Session = Depends(get_session)):
+def child_pdf(cid: int, u: User = Depends(need(*VIEW)), session: Session = Depends(get_session)):
     from reportlab.graphics.shapes import Drawing, Line, PolyLine, String, Circle
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4

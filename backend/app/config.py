@@ -1,4 +1,5 @@
 import os
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -13,6 +14,7 @@ class Settings(BaseSettings):
     secret_key: str = "dev-only-change-me-please-32chars-min"
     allow_plain_http: bool = False  # bring-up only; keep false in production
     jwt_hours: int = 8
+    public_demo: bool = False   # DEMO ONLY: adds a no-password, READ-ONLY guest login. Never enable with real children's data.
     otp_dev_echo: bool = False  # dev only: returns the OTP in the API response (no SMS provider yet)
     otp_ttl_s: int = 300
     login_fail_per_min: int = 10
@@ -52,6 +54,15 @@ class Settings(BaseSettings):
     trend_proj_min_points: int = 3
     trend_proj_min_span_days: int = 7
     trend_proj_horizon_days: int = 30
+
+    @field_validator("database_url")
+    @classmethod
+    def _norm_db_url(cls, v: str) -> str:
+        # Render and Neon hand out postgres:// or postgresql:// URLs; this app uses the psycopg 3 driver
+        for p in ("postgres://", "postgresql://"):
+            if v.startswith(p):
+                return "postgresql+psycopg://" + v[len(p):]
+        return v
 
 
 settings = Settings()

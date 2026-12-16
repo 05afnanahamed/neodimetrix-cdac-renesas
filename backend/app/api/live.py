@@ -3,13 +3,13 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
 from .. import events
 from ..models import User
-from .staff import STAFF, need
+from .staff import VIEW, need
 
 router = APIRouter(tags=["live"])
 
 
 @router.get("/events", summary="Server-sent events: 'update' whenever data changes (client falls back to polling)")
-async def sse(u: User = Depends(need(*STAFF))):
+async def sse(u: User = Depends(need(*VIEW))):
     async def gen():
         last, idle = -1, 0
         yield "retry: 5000\n\n"

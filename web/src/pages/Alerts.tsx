@@ -5,10 +5,12 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../lib/api";
 import { ago, z2 } from "../lib/format";
+import { useAuth } from "../lib/auth";
 import { Button, Card, EmptyState, Field, Modal, PageTitle, Skeleton, StatusBadge, useToast } from "../components/ui";
 import { AlertRow } from "./Dashboard";
 
 function List({ status }: { status: string }) {
+  const { readOnly } = useAuth();
   const q = useQuery({ queryKey: ["alerts", status], queryFn: () => api<any[]>(`/alerts?status=${status}`) });
   const qc = useQueryClient(); const toast = useToast();
   const [res, setRes] = useState<any>(null); const [note, setNote] = useState("");
@@ -22,13 +24,13 @@ function List({ status }: { status: string }) {
   return (
     <>
       <ul>
-        {status === "open" ? q.data.map((a) => <div key={a.id} className="flex items-center gap-2"><div className="flex-1"><AlertRow a={a} /></div><Button v="ghost" onClick={() => setRes(a)}>Resolve</Button></div>)
+        {status === "open" ? q.data.map((a) => <div key={a.id} className="flex items-center gap-2"><div className="flex-1"><AlertRow a={a} /></div>{!readOnly && <Button v="ghost" onClick={() => setRes(a)}>Resolve</Button>}</div>)
           : q.data.map((a) => (
             <li key={a.id} className="flex flex-wrap items-center gap-2 border-t border-line py-2 first:border-t-0">
               <StatusBadge status={a.type === "TREND" ? "trend" : a.type.toLowerCase()} />
               <Link className="font-medium text-accent underline" to={`/children/${a.child_id}`}>{a.bcn_masked}</Link>
               <span className="text-caption text-sub">z {z2(a.last_z)} · {ago(a.created_at)}{a.notes ? ` · ${a.notes}` : ""}</span>
-              {status === "acknowledged" && <Button v="ghost" className="ml-auto" onClick={() => setRes(a)}>Resolve</Button>}
+              {status === "acknowledged" && !readOnly && <Button v="ghost" className="ml-auto" onClick={() => setRes(a)}>Resolve</Button>}
             </li>))}
       </ul>
       <Modal open={!!res} onOpenChange={(o) => !o && setRes(null)} title="Resolve alert" description="Add a short note about the follow-up action (for example: referred to NRC, counselled caregiver).">

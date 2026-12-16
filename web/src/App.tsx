@@ -10,6 +10,7 @@ import Children from "./pages/Children";
 import Dashboard from "./pages/Dashboard";
 import DeviceQA from "./pages/DeviceQA";
 import Devices from "./pages/Devices";
+import Landing from "./pages/Landing";
 import Login from "./pages/Login";
 import { ParentLogin } from "./pages/Parent";
 const ParentHome = lazy(() => import("./pages/Parent").then((m) => ({ default: m.ParentHome })));
@@ -18,7 +19,7 @@ const Fallback = <div className="grid gap-4 p-8"><Skeleton className="h-10 w-48"
 function Staff() {
   const { me, loading } = useAuth();
   if (loading) return <div className="grid gap-4 p-8"><Skeleton className="h-10 w-48" /><Skeleton className="h-40" /></div>;
-  if (!me) return <Navigate to="/login" replace />;
+  if (!me) return <Navigate to="/welcome" replace />;
   if (me.role === "parent") return <Navigate to="/parent/home" replace />;
   return <AppShell />;
 }
@@ -26,6 +27,7 @@ function Staff() {
 export default function App() {
   return (
     <Routes>
+      <Route path="/welcome" element={<Landing />} />
       <Route path="/login" element={<Login />} />
       <Route path="/parent" element={<ParentLogin />} />
       <Route path="/parent/home" element={<Suspense fallback={Fallback}><ParentHome /></Suspense>} />
