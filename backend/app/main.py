@@ -44,7 +44,7 @@ def get_time():
     return PlainTextResponse(str(now()), headers=device.HDR)
 
 
-@app.get("/health")
+@app.api_route("/health", methods=["GET", "HEAD"])
 def health():
     return {"ok": True, "profile": settings.project_profile, "instance": settings.instance_title,
             "plain_http_allowed": settings.allow_plain_http, "web_ui": _DIST.exists()}
@@ -56,7 +56,7 @@ if _DIST.exists():
     if (_DIST / "assets").exists():
         app.mount("/assets", StaticFiles(directory=_DIST / "assets"), name="assets")
 
-    @app.get("/{path:path}", include_in_schema=False)
+    @app.api_route("/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
     def spa(path: str):
         if path.startswith(("api/", "docs", "openapi", "redoc", "health")):
             return JSONResponse({"detail": "Not Found"}, status_code=404)
