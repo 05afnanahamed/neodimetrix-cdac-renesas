@@ -74,7 +74,7 @@ def main():
                 mode = 1 if age >= 730 else 0
                 _, corr = _ages(ch, t)
                 w = int(round(who.weight_for_z_aged(s, sex, L, mode, corr, zt[v]) / 10) * 10)
-                zr = who.compute_wfl(s, sex, L, w, mode, None if corr is None else corr / 30.4375)
+                zr = who.compute_wfl(s, sex, L, w, mode, corr)
                 zdev = -32768
                 if plat == "ra6e2" and zr.z is not None:
                     zdev = int(round(zr.z * 100)) + rnd.choice([-2, -1, 0, 1, 2])

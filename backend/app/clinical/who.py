@@ -55,19 +55,27 @@ class ZResult:
     note: str
 
 
-def compute_wfl(session, sex: int, length_mm: int, weight_g: int, mode: int, age_months: float | None) -> ZResult:
-    """Weight-for-length (<24 mo or age unknown) / weight-for-height (>=24 mo)."""
+WFL_MAX_DAYS = 731        # WHO anthro: age < 731 days -> weight-for-length table, otherwise weight-for-height
+
+
+def _table_and_length(length_mm: int, mode: int, age_days):
+    """Which weight table and which length value WHO uses (anthro: adjust_lenhei + join_on_l/join_on_h).
+    Age known: <731 days -> WFL (standing measurements get +0.7 cm), >=731 -> WFH (lying measurements get -0.7 cm).
+    Age unknown: the measurement unit decides (standing -> WFH, lying -> WFL) and no 0.7 cm adjustment is made."""
+    if age_days is None:
+        return ("wfh" if mode == 1 else "wfl"), length_mm
+    if age_days < WFL_MAX_DAYS:
+        return "wfl", length_mm + (LYING_STANDING_MM if mode == 1 else 0)
+    return "wfh", length_mm - (LYING_STANDING_MM if mode == 0 else 0)
+
+
+def compute_wfl(session, sex: int, length_mm: int, weight_g: int, mode: int, age_days: int | None) -> ZResult:
+    """Weight-for-length (under 731 days) / weight-for-height (from 731 days), following WHO's anthro package."""
     if not tables.loaded:
         tables.load(session)
     if sex not in (1, 2):
         return ZResult(None, None, "needs_sex")
-    ind, x = "wfl", length_mm
-    if age_months is not None and age_months >= 24:
-        ind = "wfh"
-        if mode == 0:
-            x -= LYING_STANDING_MM
-    elif age_months is not None and mode == 1:
-        x += LYING_STANDING_MM
+    ind, x = _table_and_length(length_mm, mode, age_days)
     if not tables.has(ind, sex):
         return ZResult(None, ind, f"{ind}_table_missing")
     row = tables.get(ind, sex, x)
@@ -86,6 +94,7 @@ def weight_for_z(session, sex: int, length_mm: int, z: float) -> float | None:
 def status_from_z(z: float | None) -> str:
     if z is None:
         return "unknown"
+    z = round(z, 2)   # WHO rounds z-scores to 2 decimals before they are classified (same value the device sends as z x 100)
     if z < settings.sam_z:
         return "sam"
     if z < settings.mam_z:
@@ -93,7 +102,7 @@ def status_from_z(z: float | None) -> str:
     return "normal"
 
 
-AGE_MAX_DAYS = 1857
+AGE_MAX_DAYS = 1826   # last day in the WHO tables (60 months)
 
 
 def _age_x(age_days):
@@ -119,9 +128,9 @@ def compute_lhfa(session, sex, length_mm, mode, age_days):
     if sex not in (1, 2) or x is None:
         return None
     mm = length_mm
-    if age_days < 730 and mode == 1:
+    if age_days < WFL_MAX_DAYS and mode == 1:
         mm += LYING_STANDING_MM
-    elif age_days >= 730 and mode == 0:
+    elif age_days >= WFL_MAX_DAYS and mode == 0:
         mm -= LYING_STANDING_MM
     row = tables.get("lhfa", sex, x)
     return None if row is None else lms.z_raw(mm / 10.0, *row)
@@ -149,11 +158,7 @@ def weight_for_z_aged(session, sex, length_mm, mode, corr_age_days, z):
     """Inverse of compute_wfl (same table choice and lying/standing adjustment). Used by the seed script only."""
     if not tables.loaded:
         tables.load(session)
-    ind, x = "wfl", length_mm
-    if corr_age_days is not None and corr_age_days / 30.4375 >= 24:
-        ind, x = "wfh", length_mm - (LYING_STANDING_MM if mode == 0 else 0)
-    elif corr_age_days is not None and mode == 1:
-        x += LYING_STANDING_MM
+    ind, x = _table_and_length(length_mm, mode, corr_age_days)
     row = tables.get(ind, sex, x)
     return None if row is None else lms.y_for_z(*row, z) * 1000.0
 

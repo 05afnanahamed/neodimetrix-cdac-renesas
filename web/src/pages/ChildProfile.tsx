@@ -74,11 +74,13 @@ export default function ChildProfile() {
       {last?.trend && <Card className="mb-6 border-warn/50 bg-warn/10"><b>Trend warning:</b> {last.trend.split(",").join(", ")}. <span className="text-sub">Thresholds need clinical validation.</span></Card>}
       <Card className="mb-6">
         <Tabs.Root defaultValue="wfl">
-          <Tabs.List className="mb-4 flex flex-wrap gap-2" aria-label="Growth charts">
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+          <Tabs.List className="flex flex-wrap gap-2" aria-label="Growth charts">
             {[["wfl", primary === "wfh" ? "Weight-for-height" : "Weight-for-length"], ["wfa", "Weight-for-age"], ["lfa", "Length/height-for-age"]].map(([v, l]) => (
               <Tabs.Trigger key={v} value={v} className="min-h-11 rounded-md px-4 font-medium text-sub hover:bg-muted data-[state=active]:bg-accent data-[state=active]:text-accent-fg">{l}</Tabs.Trigger>))}
-            <InfoPopover label="About these charts">Bands are WHO Child Growth Standards from -3 to +3 SD. Dots are this child's measurements. Age charts use corrected age for babies born before 37 weeks.</InfoPopover>
           </Tabs.List>
+          <InfoPopover label="About these charts">Bands are WHO Child Growth Standards from -3 to +3 SD. Dots are this child's measurements. Age charts use corrected age for babies born before 37 weeks.</InfoPopover>
+          </div>
           <Tabs.Content value="wfl"><Chart ind={primary} sex={c.sex} pts={wfl} xLabel="Length (cm)" yLabel="Weight (kg)" title={primary === "wfh" ? "Weight-for-height" : "Weight-for-length"} unit="kg" summary={sum(last?.z_srv, "weight-for-length")} /></Tabs.Content>
           <Tabs.Content value="wfa"><Chart ind="wfa" sex={c.sex} pts={wfa} xLabel="Age (months)" yLabel="Weight (kg)" title="Weight-for-age" unit="kg" summary={sum(last?.z_wfa, "weight-for-age")} /></Tabs.Content>
           <Tabs.Content value="lfa"><Chart ind="lhfa" sex={c.sex} pts={lfa} xLabel="Age (months)" yLabel="Length (cm)" title="Length/height-for-age" unit="cm" summary={sum(last?.z_lhfa, "length-for-age")} /></Tabs.Content>

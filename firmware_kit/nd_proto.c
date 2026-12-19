@@ -46,6 +46,18 @@ size_t nd_http_get(char *out, size_t cap, const char *host, const char *path, co
     return (k < 0 || (size_t)k >= cap) ? 0 : (size_t)k;
 }
 
+/* bounded decimal parser: reads an optional sign and digits strictly inside [p,end); returns the first unparsed byte or NULL if there was no number */
+static const char *parse_long(const char *p, const char *end, long *v)
+{
+    int neg = 0; long x = 0; const char *s = p;
+    if (!p || p >= end) return NULL;
+    if (*p == '-') { neg = 1; p++; } else if (*p == '+') p++;
+    if (p >= end || *p < '0' || *p > '9') return NULL;
+    while (p < end && *p >= '0' && *p <= '9') { if (x < 100000000L) x = x * 10 + (*p - '0'); p++; }
+    (void)s; *v = neg ? -x : x;
+    return p;
+}
+
 static const char *find(const char *s, size_t len, const char *needle)
 {
     size_t nl = strlen(needle), i;
@@ -56,36 +68,38 @@ static const char *find(const char *s, size_t len, const char *needle)
 
 int nd_http_parse(const char *resp, size_t len, const char **body, size_t *body_len)
 {
-    const char *end, *cl;
-    int status;
+    const char *end, *cl; long status = 0;
     *body = NULL; *body_len = 0;
-    if (len < 12 || memcmp(resp, "HTTP/1.", 7) != 0) return 0;
-    status = atoi(resp + 9);
+    if (!resp || len < 12 || memcmp(resp, "HTTP/1.", 7) != 0) return 0;
+    if (!parse_long(resp + 9, resp + len, &status) || status < 100 || status > 599) return 0;
     end = find(resp, len, "\r\n\r\n");
     if (!end) return 0;
     *body = end + 4;
     *body_len = len - (size_t)(*body - resp);
     cl = find(resp, (size_t)(end - resp), "ontent-Length:");   /* header names are case-insensitive: skip the first letter */
-    if (cl) { size_t v = (size_t)strtoul(cl + 14, NULL, 10); if (v < *body_len) *body_len = v; }
-    return status;
+    if (cl) {
+        long v = 0; const char *q = cl + 14;
+        while (q < end && *q == ' ') q++;
+        if (parse_long(q, end, &v) && v >= 0 && (size_t)v < *body_len) *body_len = (size_t)v;
+    }
+    return (int)status;
 }
 
 /* parse the unsigned/signed integer that follows `key` (like "\"s\":") inside [p,end) */
 static const char *num_after(const char *p, const char *end, const char *key, long *v)
 {
     const char *q = find(p, (size_t)(end - p), key);
-    char *e;
     if (!q) return NULL;
-    q += strlen(key);
-    *v = strtol(q, &e, 10);
-    return e == q ? NULL : e;
+    return parse_long(q + strlen(key), end, v);
 }
 
 int nd_parse_ack_json(const char *body, size_t len, nd_ack_t *out, int max)
 {
-    const char *p = body, *end = body + len, *obj, *close;
+    const char *p, *end, *obj, *close;
     int n = 0;
     long v;
+    if (!body || !out) return -1;
+    end = body + len;
     if (!find(body, len, "\"ok\":1")) return -1;
     p = find(body, len, "\"r\":[");
     if (!p) return -1;
@@ -106,13 +120,16 @@ int nd_parse_ack_json(const char *body, size_t len, nd_ack_t *out, int max)
 
 int nd_parse_ack_csv(const char *body, size_t len, const uint32_t *seqs, nd_ack_t *out, int max)
 {
-    const char *p = body, *end = body + len;
+    const char *p, *end, *e;
     int n = 0;
+    long k, c;
+    if (!body || !out) return -1;
+    p = body; end = body + len;
     while (p < end && n < max) {
-        char *e;
-        long k = strtol(p, &e, 10), c = 0;
-        if (e == p) return -1;
-        if (e < end && *e == ',') c = strtol(e + 1, &e, 10);
+        e = parse_long(p, end, &k);
+        if (!e) return -1;
+        c = 0;
+        if (e < end && *e == ',') { e = parse_long(e + 1, end, &c); if (!e) return -1; }
         out[n].seq = seqs ? (int32_t)seqs[n] : -1;
         out[n].k = (uint8_t)k; out[n].c = (uint8_t)c;
         n++;
@@ -124,19 +141,22 @@ int nd_parse_ack_csv(const char *body, size_t len, const uint32_t *seqs, nd_ack_
 
 int nd_parse_history_csv(const char *body, size_t len, uint8_t *sex, nd_hist_t *out, int max)
 {
-    const char *p = body, *end = body + len;
-    char *e;
-    long cnt, v[5];
+    const char *p, *end, *e;
+    long cnt, v[5], sx;
     int n = 0, j;
-    *sex = (uint8_t)strtol(p, &e, 10);
-    if (e == p || *e != ',') return -1;
-    cnt = strtol(e + 1, &e, 10);
+    if (!body || !sex || !out) return -1;
+    p = body; end = body + len;
+    e = parse_long(p, end, &sx);
+    if (!e || e >= end || *e != ',') return -1;
+    *sex = (uint8_t)sx;
+    e = parse_long(e + 1, end, &cnt);
+    if (!e) return -1;
     while (e < end && *e != '\n') e++;
     p = e < end ? e + 1 : end;
     while (p < end && n < max && n < cnt) {
         for (j = 0; j < 5; j++) {
-            v[j] = strtol(p, &e, 10);
-            if (e == p) return -1;
+            e = parse_long(p, end, &v[j]);
+            if (!e) return -1;
             p = (j < 4 && e < end && *e == ',') ? e + 1 : e;
         }
         out[n].t = (uint32_t)v[0]; out[n].w_g = (uint16_t)v[1]; out[n].l_mm = (uint16_t)v[2];

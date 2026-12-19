@@ -20,6 +20,9 @@ Your design: ESP8266 (AT firmware) on **UART1**, UART0 = USB console at 115200, 
 | response buffer | 1 KB (typical response is about 210 bytes) |
 | history rows | 10 x 12 bytes |
 
+## Reference transport code
+`firmware_kit/nd_at_esp8266.c` is a ready-to-adapt ESP8266 AT driver (you provide a UART write and a UART read-with-timeout function). It was tested against a fake modem and the real server, not a real ESP8266: treat it as a head start and verify against the Espressif AT manual for your flashed firmware version.
+
 ## ESP8266 specifics to verify
 2.4 GHz only. `AT+CIPSEND` carries a limited number of bytes per call (VERIFY, often 2048): send long requests in several calls. TLS on the ESP8266 AT stack is limited (see checklist in section 12). Start with plain HTTP to a laptop on the same LAN (`NDM_ALLOW_PLAIN_HTTP=true`, run uvicorn with `--host 0.0.0.0` and open the Windows firewall for the port).
 

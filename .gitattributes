@@ -3,3 +3,7 @@
 Dockerfile text eol=lf
 *.bat text eol=crlf
 *.xlsx binary
+*.png binary
+# the captured HTTP examples must keep their exact CR LF bytes
+*.http -text
+firmware_kit/examples/* -text

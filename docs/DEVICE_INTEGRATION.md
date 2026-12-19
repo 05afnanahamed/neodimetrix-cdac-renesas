@@ -15,7 +15,7 @@ Audience: the firmware teams. The software side is finished and tested; this is 
 - Base path `/api/v1`. All numbers are integers.
 
 ## 2. Transport and TLS
-- HTTP/1.1, `Content-Length` on every request, `Connection: close`. The server sends `Content-Length` responses, **never** chunked encoding, gzip or redirects (`3xx`). A typical batch response is about 210 bytes including headers.
+- HTTP/1.1, `Content-Length` on every request, `Connection: close`. The server sends `Content-Length` responses, **never** chunked encoding, gzip or redirects (`3xx`). A 2-record batch response is about 210 bytes including headers; a full 20-record batch response measured 623 bytes (under 1 KB).
 - Request size limit 16 KB, batch limit **20 records** (a record is about 190 bytes, so 20 records ~ 3.8 KB). Use fewer if your RAM is tight: batches of 5-10 work fine.
 - **Production uses HTTPS (TLS 1.2).** Plain HTTP exists only for bring-up (`NDM_ALLOW_PLAIN_HTTP=true`) and must be off in production; with it off the server answers `403 {"ok":0,"e":"https"}`.
 - **VERIFY on each module (ESP8266 AT firmware, DA16600):** supported TLS versions and cipher suites; whether it validates the server certificate (and which root/intermediate it needs); maximum certificate-chain size; SNI support (the free hosting tiers need SNI); maximum bytes per send call; receive buffer size; connect/read timeouts. Report the results so we can choose between a direct TLS connection and a small TLS-terminating proxy.
@@ -62,46 +62,46 @@ Everything below was captured from a running server (token redacted). `\r\n` is 
 ### 5.1 `POST /api/v1/device/records` (batch ingest)
 Request:
 ```
-POST /api/v1/device/records HTTP/1.1\r\n
-Host: 127.0.0.1:8002\r\n
-Connection: close\r\n
-Authorization: Bearer ndm_EXAMPLE_TOKEN_REDACTED\r\n
-Content-Type: application/json\r\n
-Content-Length: 302\r\n
-\r\n
+POST /api/v1/device/records HTTP/1.1
+Host: 127.0.0.1:8002
+Connection: close
+Authorization: Bearer ndm_EXAMPLE_TOKEN_REDACTED
+Content-Type: application/json
+Content-Length: 302
+
 {"dev":"RA6E201","mn":3000,"r":[{"seq":1,"bcn":"EX0000000001","sex":1,"w":5200,"l":580,"mode":0,"bat":3870,"z":-40,"fl":0,"t":1793580722,"tq":2,"m":1000,"fw":"0.9.1"},{"seq":2,"bcn":"EX0000000001","sex":1,"w":5700,"l":590,"mode":0,"bat":3870,"z":-2,"fl":0,"t":1795395122,"tq":2,"m":2000,"fw":"0.9.1"}]}
 ```
 Response:
 ```
-HTTP/1.1 200 OK\r\n
-date: Mon, 14 Dec 2026 00:52:01 GMT\r\n
-cache-control: no-store\r\n
-content-length: 58\r\n
-content-type: application/json\r\n
-Connection: close\r\n
-\r\n
+HTTP/1.1 200 OK
+date: Mon, 14 Dec 2026 00:52:01 GMT
+cache-control: no-store
+content-length: 58
+content-type: application/json
+Connection: close
+
 {"ok":1,"ts":1797209522,"r":[{"s":1,"k":0},{"s":2,"k":0}]}
 ```
 Second upload where record 2 is a retry (duplicate) and record 4 has an impossible weight (rejected, code 2):
 ```
-HTTP/1.1 200 OK\r\n
-date: Mon, 14 Dec 2026 00:52:01 GMT\r\n
-cache-control: no-store\r\n
-content-length: 78\r\n
-content-type: application/json\r\n
-Connection: close\r\n
-\r\n
+HTTP/1.1 200 OK
+date: Mon, 14 Dec 2026 00:52:01 GMT
+cache-control: no-store
+content-length: 78
+content-type: application/json
+Connection: close
+
 {"ok":1,"ts":1797209522,"r":[{"s":3,"k":0},{"s":2,"k":1},{"s":4,"k":2,"c":2}]}
 ```
 Line-based ack (`?fmt=csv`): one `k,c` line per request record, **in request order** (no JSON parsing needed):
 ```
-HTTP/1.1 200 OK\r\n
-date: Mon, 14 Dec 2026 00:52:01 GMT\r\n
-cache-control: no-store\r\n
-content-length: 4\r\n
-content-type: text/plain; charset=utf-8\r\n
-Connection: close\r\n
-\r\n
+HTTP/1.1 200 OK
+date: Mon, 14 Dec 2026 00:52:01 GMT
+cache-control: no-store
+content-length: 4
+content-type: text/plain; charset=utf-8
+Connection: close
+
 0,0
 ```
 
@@ -109,24 +109,24 @@ Connection: close\r\n
 The birth-certificate number goes in the body, not in the URL, so it never lands in access logs. `GET /device/history/{bcn}` also works for bring-up only.
 Request (CSV response):
 ```
-POST /api/v1/device/history?fmt=csv HTTP/1.1\r\n
-Host: 127.0.0.1:8002\r\n
-Connection: close\r\n
-Authorization: Bearer ndm_EXAMPLE_TOKEN_REDACTED\r\n
-Content-Type: application/json\r\n
-Content-Length: 28\r\n
-\r\n
+POST /api/v1/device/history?fmt=csv HTTP/1.1
+Host: 127.0.0.1:8002
+Connection: close
+Authorization: Bearer ndm_EXAMPLE_TOKEN_REDACTED
+Content-Type: application/json
+Content-Length: 28
+
 {"bcn":"EX0000000001","n":4}
 ```
 Response: first line `sex,count`, then `t,weight_g,length_mm,z_x100,flags` newest first (`z` and flags are the server's). Default 4 visits, maximum 10.
 ```
-HTTP/1.1 200 OK\r\n
-date: Mon, 14 Dec 2026 00:52:01 GMT\r\n
-cache-control: no-store\r\n
-content-length: 105\r\n
-content-type: text/plain; charset=utf-8\r\n
-Connection: close\r\n
-\r\n
+HTTP/1.1 200 OK
+date: Mon, 14 Dec 2026 00:52:01 GMT
+cache-control: no-store
+content-length: 105
+content-type: text/plain; charset=utf-8
+Connection: close
+
 1,4
 1797207722,6150,601,26,0
 1797205922,6100,600,22,0
@@ -135,13 +135,13 @@ Connection: close\r\n
 ```
 JSON form (`n=2`):
 ```
-HTTP/1.1 200 OK\r\n
-date: Mon, 14 Dec 2026 00:52:01 GMT\r\n
-cache-control: no-store\r\n
-content-length: 113\r\n
-content-type: application/json\r\n
-Connection: close\r\n
-\r\n
+HTTP/1.1 200 OK
+date: Mon, 14 Dec 2026 00:52:01 GMT
+cache-control: no-store
+content-length: 113
+content-type: application/json
+Connection: close
+
 {"x":1,"n":2,"h":[{"t":1797207722,"w":6150,"l":601,"z":26,"f":0},{"t":1797205922,"w":6100,"l":600,"z":22,"f":0}]}
 ```
 An unknown birth-certificate number returns `200` with `count 0` (a first visit is normal, not an error).
@@ -149,13 +149,13 @@ An unknown birth-certificate number returns `200` with `count 0` (a first visit 
 ### 5.3 `GET /api/v1/device/roster?fmt=csv&lim=100&off=0` (camp roster, download before going offline)
 Header line `facility,total,count,offset`, then `bcn,sex,dob_yyyymmdd,last_weight_g,last_length_mm,last_z_x100,last_status` (status 0 none, 1 normal, 2 MAM, 3 SAM). Page with `off`/`lim` (max 200).
 ```
-HTTP/1.1 200 OK\r\n
-date: Mon, 14 Dec 2026 00:52:01 GMT\r\n
-cache-control: no-store\r\n
-content-length: 42\r\n
-content-type: text/plain; charset=utf-8\r\n
-Connection: close\r\n
-\r\n
+HTTP/1.1 200 OK
+date: Mon, 14 Dec 2026 00:52:01 GMT
+cache-control: no-store
+content-length: 42
+content-type: text/plain; charset=utf-8
+Connection: close
+
 None,1,1,0
 EX0000000001,1,0,6150,601,26,1
 ```
@@ -163,34 +163,34 @@ EX0000000001,1,0,6150,601,26,1
 ### 5.4 `POST /api/v1/device/heartbeat` and `GET /api/v1/time`
 Heartbeat body `{"bat":3850,"q":<queue depth>,"fw":"0.9.1"}` returns `{"ok":1,"ts":<unix>}`. Use it so the Devices page shows battery and queue depth.
 ```
-HTTP/1.1 200 OK\r\n
-date: Mon, 14 Dec 2026 00:52:01 GMT\r\n
-cache-control: no-store\r\n
-content-length: 24\r\n
-content-type: application/json\r\n
-Connection: close\r\n
-\r\n
+HTTP/1.1 200 OK
+date: Mon, 14 Dec 2026 00:52:01 GMT
+cache-control: no-store
+content-length: 24
+content-type: application/json
+Connection: close
+
 {"ok":1,"ts":1797209522}
 ```
 ```
-HTTP/1.1 200 OK\r\n
-date: Mon, 14 Dec 2026 00:52:01 GMT\r\n
-cache-control: no-store\r\n
-content-length: 10\r\n
-content-type: text/plain; charset=utf-8\r\n
-Connection: close\r\n
-\r\n
+HTTP/1.1 200 OK
+date: Mon, 14 Dec 2026 00:52:01 GMT
+cache-control: no-store
+content-length: 10
+content-type: text/plain; charset=utf-8
+Connection: close
+
 1797209522
 ```
 ### 5.5 Error example (bad token)
 ```
-HTTP/1.1 401 Unauthorized\r\n
-date: Mon, 14 Dec 2026 00:52:01 GMT\r\n
-cache-control: no-store\r\n
-content-length: 19\r\n
-content-type: application/json\r\n
-Connection: close\r\n
-\r\n
+HTTP/1.1 401 Unauthorized
+date: Mon, 14 Dec 2026 00:52:01 GMT
+cache-control: no-store
+content-length: 19
+content-type: application/json
+Connection: close
+
 {"ok":0,"e":"auth"}
 ```
 
@@ -280,6 +280,8 @@ AT+CIPSEND=<n>                       -> > ; then write n bytes of the HTTP reque
 CLOSED                               <- server closes (Connection: close)
 AT+CIPCLOSE                          -> OK              (if still open)
 ```
+**Reference code:** `firmware_kit/nd_at_esp8266.c` implements exactly this flow in C (init, join, TCP/SSL connect, chunked `CIPSEND`, `+IPD` reassembly, `CLOSED`, error mapping) with no malloc. It is tested on a PC against a FAKE ESP8266 that talks to the real server (`make test_at`): 20-record batches through 4 `CIPSEND` calls with the modem delivering 1, 7 or 64 bytes per read, resend giving all duplicates, `SEND FAIL`, silent modem, refused connection, too-small buffer, bad token. It has not been run on a real ESP8266, so verify every command string and limit against the Espressif AT manual for your firmware.
+
 Notes: `Content-Length` must be known before you start sending the body, so build the JSON in RAM first (`nd_build_batch`), or measure it with a dry-run `snprintf(NULL,0,...)`. Do not run the AT port and a debug console on the same UART.
 
 ### 11.2 DA16600 Wi-Fi Pmod on RA6E2 SCI0 (UART)

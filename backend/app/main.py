@@ -1,7 +1,9 @@
+import re
+from html import escape
 from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from .api import device, export, live, parent, staff
 from .config import settings
@@ -52,15 +54,29 @@ def health():
 
 # ---- built web app (web/dist) served from the same origin ----
 _DIST = (Path(__file__).resolve().parent.parent / settings.web_dist).resolve()
+_HOST_OK = re.compile(r"^[A-Za-z0-9.\-]+(:[0-9]{1,5})?$")
+
+
+def _index_html(request: Request) -> str:
+    """index.html with the instance title and an ABSOLUTE site URL filled in, so link previews (WhatsApp, LinkedIn, ...) work."""
+    html = (_DIST / "index.html").read_text(encoding="utf-8")
+    host = request.headers.get("x-forwarded-host") or request.headers.get("host") or ""
+    proto = request.headers.get("x-forwarded-proto") or request.url.scheme
+    site = f"{proto}://{host}" if proto in ("http", "https") and _HOST_OK.match(host) else ""   # never echo an unchecked Host header
+    return html.replace("__SITE_URL__", escape(site, quote=True)).replace("__TITLE__", escape(settings.instance_title, quote=True))
+
+
 if _DIST.exists():
     if (_DIST / "assets").exists():
         app.mount("/assets", StaticFiles(directory=_DIST / "assets"), name="assets")
 
     @app.api_route("/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
-    def spa(path: str):
+    def spa(path: str, request: Request):
         if path.startswith(("api/", "docs", "openapi", "redoc", "health")):
             return JSONResponse({"detail": "Not Found"}, status_code=404)
         f = (_DIST / path).resolve()
-        if path and f.is_file() and _DIST in f.parents:
+        if path and f.is_file() and _DIST in f.parents and f.name != "index.html":
             return FileResponse(f)
-        return FileResponse(_DIST / "index.html")
+        if request.method == "HEAD":
+            return Response(b"", media_type="text/html; charset=utf-8")
+        return HTMLResponse(_index_html(request), headers={"Cache-Control": "no-cache"})

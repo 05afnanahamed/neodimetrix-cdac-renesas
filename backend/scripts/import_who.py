@@ -40,7 +40,7 @@ def import_file(session, indicator, sex, path: Path, x_scale):
         x_scale = 30.4375     # months -> days
     elif first.startswith("day"):
         x_scale = 1           # already days
-    # (header "x": keep the scale passed in; that is what the converted mirror CSVs use)
+    # (header "x": keep the scale passed in)
     session.execute(delete(WhoLms).where(WhoLms.indicator == indicator, WhoLms.sex == sex))
     n = 0
     for r in rows[1:]:
@@ -66,7 +66,7 @@ def main():
         if a.auto:
             for ind, sex, fn, sc in AUTO:
                 base = DATA / fn
-                cands = [base.with_suffix(".xlsx"), base.with_suffix(".csv")]   # official xlsx beats the mirror csv
+                cands = [base.with_suffix(".xlsx"), base.with_suffix(".csv")]   # an .xlsx dropped into data/who/ overrides the committed .csv
                 p = next((c for c in cands if c.exists()), base)
                 print(f"{ind:5s} sex={sex}", f"-> {p.name}: imported {import_file(s, ind, sex, p, sc)} rows" if p.exists() else "MISSING (upload later)")
         else:

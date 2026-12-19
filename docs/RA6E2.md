@@ -10,7 +10,7 @@ Board facts from your documents: Renesas RA6E2 QuickConnect kit, Cortex-M33 200 
 - `firmware_kit/nd_zscore.c` + `wfl_lut.h` implement exactly your design: the cut-off weights at -3...+3 SD for 45-110 cm in 0.5 cm steps, both sexes, uint16 = **3668 bytes of flash**, interpolation between neighbouring rows and SD curves, WHO tail adjustment. About 0.5 KB of code, a few dozen integer operations, hardware divide.
 - Validation: `wfl_test_vectors.csv` (7978 vectors). Measured against the float reference: **max |dz| = 0.02**, 100 % within your 0.05 target (on-grid and off-grid lengths, inside and beyond +/-3 SD). `make test` reproduces this on a PC; run the same vectors on the RA6E2 itself and compare.
 - Send the value as `"z": <z x 100>`; the server recomputes with the full WHO tables and flags `DEVICE_MISMATCH` if the difference exceeds 0.10 (Device QA page). Expect "0 mismatches" when the LUT is correct.
-- The LUT covers weight-for-length only (45-110 cm). For children aged 24 months or more the server uses weight-for-height (65-120 cm) and a standing height (`mode=1`); on the device you may send `z=-32768` for those and let the server decide.
+- The LUT covers weight-for-length only (45-110 cm). WHO uses weight-for-height (65-120 cm) from age 731 days, and a standing height (`mode=1`) gets +0.7 cm before 731 days. For children aged 731 days or more send `z=-32768` and let the server decide (otherwise Device QA will show mismatches that are not firmware errors).
 
 ## Memory (40 KB SRAM)
 | Buffer | Suggested size |

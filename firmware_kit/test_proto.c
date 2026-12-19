@@ -26,6 +26,11 @@ int main(int argc, char **argv)
     uint32_t seqs[3] = {3, 2, 4};
     int st, k;
 
+    /* 0. the captured examples must be byte exact: HTTP header lines end in CR LF. If git (autocrlf / text=auto) rewrote them,
+     *    say so clearly instead of failing mysteriously. firmware_kit/examples must be marked "-text" in .gitattributes. */
+    n = slurp(dir, "05_history_csv.res.http", buf, sizeof buf);
+    if (!memchr(buf, '\r', n)) { printf("FAIL: examples lost their CR bytes (line-ending conversion). Check .gitattributes: firmware_kit/examples/* -text\n"); return 1; }
+
     /* 1. ack JSON with ok / duplicate / rejected(range) */
     n = slurp(dir, "03_batch_post_dup_and_reject.res.http", buf, sizeof buf);
     st = nd_http_parse(buf, n, &b, &bl); CHECK(st == 200);
@@ -61,6 +66,44 @@ int main(int argc, char **argv)
         n = nd_http_post(req, sizeof req, "demo.example", "/api/v1/device/records", "TOKEN", body, strlen(body));
         CHECK(n > 0 && strstr(req, "Content-Length: ") && strstr(req, "Connection: close") && !strstr(req, "chunked"));
         printf("built request: %zu bytes\n", n);
+    }
+
+    /* 6. robustness: no parser may crash or read out of bounds on garbage, truncated or hostile input.
+     *    Buffers are exactly `len` bytes, heap allocated, NOT NUL-terminated, so AddressSanitizer catches any over-read. */
+    {
+        static const char *files[] = { "02_batch_post.res.http", "03_batch_post_dup_and_reject.res.http", "04_batch_post_csv_ack.res.http",
+                                       "05_history_csv.res.http", "06_history_json.res.http", "07_roster_csv.res.http", "09_error_bad_token.res.http" };
+        unsigned seed = 12345u; long calls = 0; size_t f, cut, i;
+        uint8_t sx; nd_hist_t hh[10]; nd_ack_t aa[ND_MAX_BATCH]; uint32_t sq[ND_MAX_BATCH] = {0};
+        CHECK(nd_http_parse(NULL, 0, &b, &bl) == 0 && nd_parse_ack_json(NULL, 0, aa, 20) == -1 && nd_parse_ack_csv(NULL, 0, NULL, aa, 20) == -1 &&
+              nd_parse_history_csv(NULL, 0, &sx, hh, 10) == -1);
+        for (f = 0; f < sizeof files / sizeof files[0]; f++) {
+            size_t m = slurp(dir, files[f], buf, sizeof buf);
+            for (cut = 0; cut <= m; cut++) {                                   /* every possible truncation of every real response */
+                char *x = malloc(cut ? cut : 1); const char *bb; size_t bn;
+                memcpy(x, buf, cut);
+                (void)nd_http_parse(x, cut, &bb, &bn);
+                if (bb) { nd_parse_ack_json(bb, bn, aa, 20); nd_parse_ack_csv(bb, bn, sq, aa, 20); nd_parse_history_csv(bb, bn, &sx, hh, 10); }
+                nd_parse_ack_json(x, cut, aa, 20); nd_parse_ack_csv(x, cut, sq, aa, 20); nd_parse_history_csv(x, cut, &sx, hh, 10);
+                free(x); calls += 7;
+            }
+            for (i = 0; i < 3000; i++) {                                       /* random byte flips of every real response */
+                size_t k, flips = 1 + (seed = seed * 1103515245u + 12345u) % 6; char *x = malloc(m ? m : 1); const char *bb; size_t bn;
+                memcpy(x, buf, m);
+                for (k = 0; k < flips && m; k++) { seed = seed * 1103515245u + 12345u; x[(seed >> 8) % m] = (char)(seed >> 3); }
+                (void)nd_http_parse(x, m, &bb, &bn);
+                if (bb) { nd_parse_ack_json(bb, bn, aa, 20); nd_parse_ack_csv(bb, bn, sq, aa, 20); nd_parse_history_csv(bb, bn, &sx, hh, 10); }
+                free(x); calls += 4;
+            }
+        }
+        for (i = 0; i < 20000; i++) {                                          /* pure random garbage */
+            size_t k, l = (seed = seed * 1103515245u + 12345u) % 96; char *x = malloc(l ? l : 1); const char *bb; size_t bn;
+            for (k = 0; k < l; k++) { seed = seed * 1103515245u + 12345u; x[k] = (char)(seed >> 11); }
+            (void)nd_http_parse(x, l, &bb, &bn);
+            nd_parse_ack_json(x, l, aa, 20); nd_parse_ack_csv(x, l, sq, aa, 20); nd_parse_history_csv(x, l, &sx, hh, 10);
+            free(x); calls += 4;
+        }
+        printf("fuzz: %ld parser calls on truncated, corrupted and random input: no crash\n", calls);
     }
     CHECK(nd_backoff_ms(0) == 1000 && nd_backoff_ms(3) == 8000 && nd_backoff_ms(20) == 60000);
     printf("%s (%d failures)\n", fails ? "FAIL" : "PASS", fails);

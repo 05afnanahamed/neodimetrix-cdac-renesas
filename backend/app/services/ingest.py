@@ -93,7 +93,7 @@ def _ages(child, t_est):
 def analyze(session, child, *, w, l, mode, sex_rec, t_est, z_dev, fl_dev, t_flag, self_id=None) -> dict:
     """All derived (server-side) values for one measurement. Used by ingest and by recompute."""
     age, corr = _ages(child, t_est)
-    zr = who.compute_wfl(session, child.sex, l, w, mode, None if corr is None else corr / 30.4375)
+    zr = who.compute_wfl(session, child.sex, l, w, mode, corr)
     zwfa = who.compute_wfa(session, child.sex, w, corr) if corr is not None else None
     zlh = who.compute_lhfa(session, child.sex, l, mode, corr) if corr is not None else None
     status = who.status_from_z(zr.z)
@@ -108,6 +108,15 @@ def analyze(session, child, *, w, l, mode, sex_rec, t_est, z_dev, fl_dev, t_flag
         dq = dq.where(Measurement.id != self_id)
     sex_mismatch = bool(child.sex and sex_rec and child.sex != sex_rec)
     plaus = plausibility.check(w, l, prevs[0] if prevs else None, t_est, session.scalar(dq) > 0, sex_mismatch)
+    # WHO 'biologically implausible value' limits (anthro package) and its rule that standing height under 9 months is implausible
+    if zr.z is not None and abs(zr.z) > 5:
+        plaus.append("WFL_Z_EXTREME")
+    if zwfa is not None and (zwfa < -6 or zwfa > 5):
+        plaus.append("WFA_Z_EXTREME")
+    if zlh is not None and abs(zlh) > 6:
+        plaus.append("LHFA_Z_EXTREME")
+    if mode == 1 and age is not None and age < 274:
+        plaus.append("STANDING_UNDER_9M")
     pts = [Point(p.measured_at_est, p.w, p.l, p.z_srv) for p in reversed(prevs)] + [Point(t_est, w, l, zr.z)]
     tr = evaluate_trend(pts)
     mismatch = zr.z is not None and z_dev != Z_NONE and abs(zr.z - z_dev / 100.0) > S.mismatch_z

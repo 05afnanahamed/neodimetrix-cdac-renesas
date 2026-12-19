@@ -15,7 +15,7 @@ Audience: the firmware teams. The software side is finished and tested; this is 
 - Base path `/api/v1`. All numbers are integers.
 
 ## 2. Transport and TLS
-- HTTP/1.1, `Content-Length` on every request, `Connection: close`. The server sends `Content-Length` responses, **never** chunked encoding, gzip or redirects (`3xx`). A typical batch response is about 210 bytes including headers.
+- HTTP/1.1, `Content-Length` on every request, `Connection: close`. The server sends `Content-Length` responses, **never** chunked encoding, gzip or redirects (`3xx`). A 2-record batch response is about 210 bytes including headers; a full 20-record batch response measured 623 bytes (under 1 KB).
 - Request size limit 16 KB, batch limit **20 records** (a record is about 190 bytes, so 20 records ~ 3.8 KB). Use fewer if your RAM is tight: batches of 5-10 work fine.
 - **Production uses HTTPS (TLS 1.2).** Plain HTTP exists only for bring-up (`NDM_ALLOW_PLAIN_HTTP=true`) and must be off in production; with it off the server answers `403 {"ok":0,"e":"https"}`.
 - **VERIFY on each module (ESP8266 AT firmware, DA16600):** supported TLS versions and cipher suites; whether it validates the server certificate (and which root/intermediate it needs); maximum certificate-chain size; SNI support (the free hosting tiers need SNI); maximum bytes per send call; receive buffer size; connect/read timeouts. Report the results so we can choose between a direct TLS connection and a small TLS-terminating proxy.
@@ -198,6 +198,8 @@ AT+CIPSEND=<n>                       -> > ; then write n bytes of the HTTP reque
 CLOSED                               <- server closes (Connection: close)
 AT+CIPCLOSE                          -> OK              (if still open)
 ```
+**Reference code:** `firmware_kit/nd_at_esp8266.c` implements exactly this flow in C (init, join, TCP/SSL connect, chunked `CIPSEND`, `+IPD` reassembly, `CLOSED`, error mapping) with no malloc. It is tested on a PC against a FAKE ESP8266 that talks to the real server (`make test_at`): 20-record batches through 4 `CIPSEND` calls with the modem delivering 1, 7 or 64 bytes per read, resend giving all duplicates, `SEND FAIL`, silent modem, refused connection, too-small buffer, bad token. It has not been run on a real ESP8266, so verify every command string and limit against the Espressif AT manual for your firmware.
+
 Notes: `Content-Length` must be known before you start sending the body, so build the JSON in RAM first (`nd_build_batch`), or measure it with a dry-run `snprintf(NULL,0,...)`. Do not run the AT port and a debug console on the same UART.
 
 ### 11.2 DA16600 Wi-Fi Pmod on RA6E2 SCI0 (UART)

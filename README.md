@@ -18,6 +18,16 @@ Run the tests: `run_tests.bat` (backend) · `cd firmware_kit && make test` (C co
 
 Step-by-step (no commands): `docs/PUBLIC_LINK.md`. The hosted site has a landing page and an **Open the live demo** button (read-only, no password, synthetic data).
 
+## Architecture
+```mermaid
+flowchart LR
+  A[ARIES v3 board] -->|/api/v1, HTTPS, per-record ack| SA[ARIES instance: FastAPI + PostgreSQL]
+  R[RA6E2 board] -->|/api/v1, HTTPS, per-record ack| SR[RA6E2 instance: FastAPI + PostgreSQL]
+  SA --> PA[Portal: staff, parent, read-only demo]
+  SR --> PR[Portal: staff, parent, read-only demo]
+```
+One page for judges and mentors: `docs/JUDGES_OVERVIEW.md`.
+
 ## What is in the box
 | Folder | Contents |
 |---|---|
@@ -35,4 +45,4 @@ Integers only (grams, millimetres, z x 100), flat JSON, `Content-Length`, no chu
 ## Verified vs not verified
 Verified here: backend tests on SQLite and PostgreSQL 16; simulator on both profiles; the C code on a PC; portal rendering in jsdom against a live server; WCAG contrast of every colour pair (>= 5.45:1).
 **Not verified:** anything on real boards (TLS, AT commands, buffers), the DA16600 command set (left for the vendor manual on purpose), Docker/Render/Neon steps, real browsers/devices (no browser available: layout at 375/768/1024/1440 px, keyboard flow and the 44 px targets follow the design rules but were not visually tested), Windows (everything ran on Linux), Tamil/Hindi wording (machine-drafted, needs a native reviewer).
-WHO data: weight-for-length is the official WHO file; weight-for-height, weight-for-age and length/height-for-age come from a third-party mirror that matched the official file exactly on weight-for-length (see `docs/WHO_FILES_NEEDED.md`). The +/-3 SD tail adjustment must be checked against WHO documentation.
+WHO data: all eight tables are the official WHO Child Growth Standards data (from WHO's own `anthro` package; see `backend/data/who/PROVENANCE.md`), and the server's z-scores are tested for equality with an independent port of WHO's algorithm on thousands of random children (`backend/tests/test_who_parity.py`). Still worth doing: compare a few rows with who.int, because the files came from the GitHub copy of the package.
