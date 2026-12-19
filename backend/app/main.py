@@ -1,3 +1,4 @@
+import logging
 import re
 from html import escape
 from pathlib import Path
@@ -8,6 +9,21 @@ from fastapi.staticfiles import StaticFiles
 from .api import device, export, live, parent, staff
 from .config import settings
 from .models import now
+
+_TOKEN_Q = re.compile(r"([?&]token=)[^&\s\"']+")
+
+
+class RedactToken(logging.Filter):
+    """Never let a device token that arrived as ?token=... reach the access log."""
+    def filter(self, record):
+        if isinstance(record.msg, str):
+            record.msg = _TOKEN_Q.sub(r"\1***", record.msg)
+        if isinstance(record.args, tuple):
+            record.args = tuple(_TOKEN_Q.sub(r"\1***", a) if isinstance(a, str) else a for a in record.args)
+        return True
+
+
+logging.getLogger("uvicorn.access").addFilter(RedactToken())
 
 app = FastAPI(title=settings.instance_title + " API", version="1.0.0",
               description="Screening aid, not a diagnosis. Device API is /api/v1/device/*.")

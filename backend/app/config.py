@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     max_body_bytes: int = 16384
     rate_limit_per_min: int = 60
     auth_fail_per_min: int = 10
+    allow_query_token: bool = False   # accept ?token=<device token> when no Authorization header (DA16600 demo only; token leaks into URLs/logs)
     # --- hard reject limits (physically impossible) ---
     hard_w_min_g: int = 300
     hard_w_max_g: int = 30000

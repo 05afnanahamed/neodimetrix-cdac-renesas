@@ -40,6 +40,8 @@ services:
         value: ra6e2
       - key: NDM_INSTANCE_TITLE
         value: Neo Dimetrix (RA6E2)
+      - key: NDM_ALLOW_QUERY_TOKEN
+        value: "true"        # DEMO ONLY: DA16600 AT+NWHTC cannot send an Authorization header. Set "false" once the header route works; rotate the device token after the demo.
       - key: NDM_ALLOW_PLAIN_HTTP
         value: "false"
       - key: NDM_OTP_DEV_ECHO

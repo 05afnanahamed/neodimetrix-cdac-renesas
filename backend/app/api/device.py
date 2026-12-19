@@ -36,9 +36,14 @@ def device_auth(request: Request, session: Session = Depends(get_session)) -> De
     if not limiter.allow("fail-peek:" + ip, settings.auth_fail_per_min * 20):
         raise DeviceError(429, "rate", {"Retry-After": "60"})
     h = request.headers.get("authorization", "")
+    tok = h[7:].strip() if h.lower().startswith("bearer ") else ""
+    if not tok and settings.allow_query_token and request.method == "POST" and request.url.path.endswith("/device/records"):
+        # DA16600 AT+NWHTC cannot add headers. Opt-in (NDM_ALLOW_QUERY_TOKEN=true) and ONLY for uploading records, so a token that
+        # leaks from a URL can write measurements but cannot read the roster or history. The access log redacts it (main.py).
+        tok = request.query_params.get("token", "").strip()
     dev = None
-    if h.lower().startswith("bearer "):
-        dev = session.scalar(select(Device).where(Device.token_hash == hash_token(h[7:].strip())))
+    if tok:
+        dev = session.scalar(select(Device).where(Device.token_hash == hash_token(tok)))
     if not dev or dev.status != "active" or dev.platform not in (settings.project_profile, "simulator"):
         if not limiter.allow("fail:" + ip, settings.auth_fail_per_min):
             raise DeviceError(429, "rate", {"Retry-After": "60"})
