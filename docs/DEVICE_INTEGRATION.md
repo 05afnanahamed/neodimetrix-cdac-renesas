@@ -47,11 +47,15 @@ Batch body (flat JSON, short keys, integers only):
 | `tq` | time quality: 0 none, 1 set by hand, 2 synced from the server | 0..3 | no |
 | `m` | monotonic milliseconds since boot when the measurement was taken | uint32 | recommended if `t`=0 |
 | `fw` | firmware version | string <= 12 chars | no |
+| `name` | child's name, so a child registered offline on the device appears with a name in the portal | string 1-60 chars of `A-Z a-z 0-9 space . ' / -` (no comma, no quote); extra spaces are collapsed | no |
+| `dob` | date of birth, so age-based z-scores (weight-for-age, length-for-age, BMI-for-age) work from the first visit | string `YYYY-MM-DD`, between today and 6 years back | no |
+
+`name` and `dob` are **optional profile fields**: send them with the first visit of an offline-registered child (sending them every time is harmless). The server fills them in only when the portal does not have them yet; a value entered by staff in the portal is never overwritten. When DOB or sex becomes known this way, the server re-derives the child's earlier visits. A malformed `name`/`dob` rejects **that record** with code 1 (schema), a future or older-than-6-years `dob` with code 2 (range); the rest of the batch is unaffected. `name` and `dob` are not part of the duplicate check, so a retried record stays a duplicate (`k`=1).
 
 The server builds the record id `uid = <dev>-<seq>` (or `<dev>-<ep>-<seq>`); do not send it. **Strict types:** `"w":"6000"` (a string) or `6000.5` (a float) is rejected with code 1.
 
 **Flags `fl`** (proposed, agree on them): bit0 SAM, bit1 MAM, bit2 TREND_DANGER, bit3 LOW_BATTERY, bit4 UNSTABLE_READING, bit5 SEX_UNKNOWN, bit6 OUT_OF_RANGE, bit7 TEMP_COMPENSATED.
-The server returns its own flags in history (`f`/last column) using the same bits plus bit8 DEVICE_MISMATCH, bit9 TIME_ESTIMATED, bit10 PLAUSIBILITY.
+The server returns its own flags in history (`f`/last column) using the same bits plus bit8 DEVICE_MISMATCH, bit9 TIME_ESTIMATED, bit10 PLAUSIBILITY, bit11 WATCH (early watch: the z-score fell by at least `NDM_TREND_WATCH_Z_DROP`, default 0.5 SD, since the previous visit but less than the danger threshold `NDM_TREND_Z_DROP`, default 1.0 SD; computed by the server only, informational, never raises an alert).
 
 **Per-record acknowledgement `k`:** `0` ok (stored), `1` duplicate (already stored with identical data), `2` rejected. Reason `c` for rejects: `1` schema/type, `2` range (impossible weight/length), `4` conflict (same `seq` but different data), `5` bad birth-certificate number, `6` server error (safe to retry later).
 **Whole-request errors:** `400 json|schema|bcn`, `401 auth|sig`, `403 dev|https`, `413 size|batch`, `429 rate`. Body is `{"ok":0,"e":"<code>"}`.
@@ -62,46 +66,46 @@ Everything below was captured from a running server (token redacted). `\r\n` is 
 ### 5.1 `POST /api/v1/device/records` (batch ingest)
 Request:
 ```
-POST /api/v1/device/records HTTP/1.1
-Host: 127.0.0.1:8002
-Connection: close
-Authorization: Bearer ndm_EXAMPLE_TOKEN_REDACTED
-Content-Type: application/json
-Content-Length: 302
-
-{"dev":"RA6E201","mn":3000,"r":[{"seq":1,"bcn":"EX0000000001","sex":1,"w":5200,"l":580,"mode":0,"bat":3870,"z":-40,"fl":0,"t":1793580722,"tq":2,"m":1000,"fw":"0.9.1"},{"seq":2,"bcn":"EX0000000001","sex":1,"w":5700,"l":590,"mode":0,"bat":3870,"z":-2,"fl":0,"t":1795395122,"tq":2,"m":2000,"fw":"0.9.1"}]}
+POST /api/v1/device/records HTTP/1.1\r\n
+Host: 127.0.0.1:8002\r\n
+Connection: close\r\n
+Authorization: Bearer ndm_EXAMPLE_TOKEN_REDACTED\r\n
+Content-Type: application/json\r\n
+Content-Length: 344\r\n
+\r\n
+{"dev":"RA6E201","mn":3000,"r":[{"seq":1,"bcn":"EX0000000001","sex":1,"w":5200,"l":580,"mode":0,"bat":3870,"z":-40,"fl":0,"t":1794028512,"tq":2,"m":1000,"fw":"0.9.1","name":"Example Child","dob":"2026-04-23"},{"seq":2,"bcn":"EX0000000001","sex":1,"w":5700,"l":590,"mode":0,"bat":3870,"z":-2,"fl":0,"t":1795842912,"tq":2,"m":2000,"fw":"0.9.1"}]}
 ```
 Response:
 ```
-HTTP/1.1 200 OK
-date: Mon, 14 Dec 2026 00:52:01 GMT
-cache-control: no-store
-content-length: 58
-content-type: application/json
-Connection: close
-
-{"ok":1,"ts":1797209522,"r":[{"s":1,"k":0},{"s":2,"k":0}]}
+HTTP/1.1 200 OK\r\n
+date: Sat, 19 Dec 2026 05:15:11 GMT\r\n
+cache-control: no-store\r\n
+content-length: 58\r\n
+content-type: application/json\r\n
+Connection: close\r\n
+\r\n
+{"ok":1,"ts":1797657312,"r":[{"s":1,"k":0},{"s":2,"k":0}]}
 ```
 Second upload where record 2 is a retry (duplicate) and record 4 has an impossible weight (rejected, code 2):
 ```
-HTTP/1.1 200 OK
-date: Mon, 14 Dec 2026 00:52:01 GMT
-cache-control: no-store
-content-length: 78
-content-type: application/json
-Connection: close
-
-{"ok":1,"ts":1797209522,"r":[{"s":3,"k":0},{"s":2,"k":1},{"s":4,"k":2,"c":2}]}
+HTTP/1.1 200 OK\r\n
+date: Sat, 19 Dec 2026 05:15:11 GMT\r\n
+cache-control: no-store\r\n
+content-length: 78\r\n
+content-type: application/json\r\n
+Connection: close\r\n
+\r\n
+{"ok":1,"ts":1797657312,"r":[{"s":3,"k":0},{"s":2,"k":1},{"s":4,"k":2,"c":2}]}
 ```
 Line-based ack (`?fmt=csv`): one `k,c` line per request record, **in request order** (no JSON parsing needed):
 ```
-HTTP/1.1 200 OK
-date: Mon, 14 Dec 2026 00:52:01 GMT
-cache-control: no-store
-content-length: 4
-content-type: text/plain; charset=utf-8
-Connection: close
-
+HTTP/1.1 200 OK\r\n
+date: Sat, 19 Dec 2026 05:15:11 GMT\r\n
+cache-control: no-store\r\n
+content-length: 4\r\n
+content-type: text/plain; charset=utf-8\r\n
+Connection: close\r\n
+\r\n
 0,0
 ```
 
@@ -109,88 +113,88 @@ Connection: close
 The birth-certificate number goes in the body, not in the URL, so it never lands in access logs. `GET /device/history/{bcn}` also works for bring-up only.
 Request (CSV response):
 ```
-POST /api/v1/device/history?fmt=csv HTTP/1.1
-Host: 127.0.0.1:8002
-Connection: close
-Authorization: Bearer ndm_EXAMPLE_TOKEN_REDACTED
-Content-Type: application/json
-Content-Length: 28
-
+POST /api/v1/device/history?fmt=csv HTTP/1.1\r\n
+Host: 127.0.0.1:8002\r\n
+Connection: close\r\n
+Authorization: Bearer ndm_EXAMPLE_TOKEN_REDACTED\r\n
+Content-Type: application/json\r\n
+Content-Length: 28\r\n
+\r\n
 {"bcn":"EX0000000001","n":4}
 ```
-Response: first line `sex,count`, then `t,weight_g,length_mm,z_x100,flags` newest first (`z` and flags are the server's). Default 4 visits, maximum 10.
+Response: first line `sex,count,dob_yyyymmdd,name`, then `t,weight_g,length_mm,z_x100,flags` newest first (`z` and flags are the server's). Default 4 visits, maximum 10. `dob_yyyymmdd` is `0` and `name` is empty when the server does not know them (unknown child or not entered yet); the name is last because it may contain spaces, and it never contains a comma. Parsers written for the older `sex,count` header keep working: they stop reading the header line after `count`. `nd_parse_history_profile()` in the firmware kit reads `dob` and `name` (this is what "fetch the patient from the cloud" uses to fill the on-device profile in one call). In the JSON form the same values are `d` and `nm`.
 ```
-HTTP/1.1 200 OK
-date: Mon, 14 Dec 2026 00:52:01 GMT
-cache-control: no-store
-content-length: 105
-content-type: text/plain; charset=utf-8
-Connection: close
-
-1,4
-1797207722,6150,601,26,0
-1797205922,6100,600,22,0
-1795395122,5700,590,-2,0
-1793580722,5200,580,-49,0
+HTTP/1.1 200 OK\r\n
+date: Sat, 19 Dec 2026 05:15:11 GMT\r\n
+cache-control: no-store\r\n
+content-length: 128\r\n
+content-type: text/plain; charset=utf-8\r\n
+Connection: close\r\n
+\r\n
+1,4,20260423,Example Child
+1797655512,6150,601,26,0
+1797653712,6100,600,22,0
+1795842912,5700,590,-2,0
+1794028512,5200,580,-49,0
 ```
 JSON form (`n=2`):
 ```
-HTTP/1.1 200 OK
-date: Mon, 14 Dec 2026 00:52:01 GMT
-cache-control: no-store
-content-length: 113
-content-type: application/json
-Connection: close
-
-{"x":1,"n":2,"h":[{"t":1797207722,"w":6150,"l":601,"z":26,"f":0},{"t":1797205922,"w":6100,"l":600,"z":22,"f":0}]}
+HTTP/1.1 200 OK\r\n
+date: Sat, 19 Dec 2026 05:15:11 GMT\r\n
+cache-control: no-store\r\n
+content-length: 147\r\n
+content-type: application/json\r\n
+Connection: close\r\n
+\r\n
+{"x":1,"n":2,"d":20260423,"nm":"Example Child","h":[{"t":1797655512,"w":6150,"l":601,"z":26,"f":0},{"t":1797653712,"w":6100,"l":600,"z":22,"f":0}]}
 ```
 An unknown birth-certificate number returns `200` with `count 0` (a first visit is normal, not an error).
 
 ### 5.3 `GET /api/v1/device/roster?fmt=csv&lim=100&off=0` (camp roster, download before going offline)
-Header line `facility,total,count,offset`, then `bcn,sex,dob_yyyymmdd,last_weight_g,last_length_mm,last_z_x100,last_status` (status 0 none, 1 normal, 2 MAM, 3 SAM). Page with `off`/`lim` (max 200).
+Header line `facility,total,count,offset` (facility is `0` when the device has none), then `bcn,sex,dob_yyyymmdd,last_weight_g,last_length_mm,last_z_x100,last_status,name` (status 0 none, 1 normal, 2 MAM, 3 SAM; `name` is the last column, may contain spaces, never a comma, empty if unknown; in JSON it is `n`). Page with `off`/`lim` (max 200).
 ```
-HTTP/1.1 200 OK
-date: Mon, 14 Dec 2026 00:52:01 GMT
-cache-control: no-store
-content-length: 42
-content-type: text/plain; charset=utf-8
-Connection: close
-
-None,1,1,0
-EX0000000001,1,0,6150,601,26,1
+HTTP/1.1 200 OK\r\n
+date: Sat, 19 Dec 2026 05:15:11 GMT\r\n
+cache-control: no-store\r\n
+content-length: 60\r\n
+content-type: text/plain; charset=utf-8\r\n
+Connection: close\r\n
+\r\n
+0,1,1,0
+EX0000000001,1,20260423,6150,601,26,1,Example Child
 ```
 
 ### 5.4 `POST /api/v1/device/heartbeat` and `GET /api/v1/time`
 Heartbeat body `{"bat":3850,"q":<queue depth>,"fw":"0.9.1"}` returns `{"ok":1,"ts":<unix>}`. Use it so the Devices page shows battery and queue depth.
 ```
-HTTP/1.1 200 OK
-date: Mon, 14 Dec 2026 00:52:01 GMT
-cache-control: no-store
-content-length: 24
-content-type: application/json
-Connection: close
-
-{"ok":1,"ts":1797209522}
+HTTP/1.1 200 OK\r\n
+date: Sat, 19 Dec 2026 05:15:11 GMT\r\n
+cache-control: no-store\r\n
+content-length: 24\r\n
+content-type: application/json\r\n
+Connection: close\r\n
+\r\n
+{"ok":1,"ts":1797657312}
 ```
 ```
-HTTP/1.1 200 OK
-date: Mon, 14 Dec 2026 00:52:01 GMT
-cache-control: no-store
-content-length: 10
-content-type: text/plain; charset=utf-8
-Connection: close
-
-1797209522
+HTTP/1.1 200 OK\r\n
+date: Sat, 19 Dec 2026 05:15:11 GMT\r\n
+cache-control: no-store\r\n
+content-length: 10\r\n
+content-type: text/plain; charset=utf-8\r\n
+Connection: close\r\n
+\r\n
+1797657312
 ```
 ### 5.5 Error example (bad token)
 ```
-HTTP/1.1 401 Unauthorized
-date: Mon, 14 Dec 2026 00:52:01 GMT
-cache-control: no-store
-content-length: 19
-content-type: application/json
-Connection: close
-
+HTTP/1.1 401 Unauthorized\r\n
+date: Sat, 19 Dec 2026 05:15:11 GMT\r\n
+cache-control: no-store\r\n
+content-length: 19\r\n
+content-type: application/json\r\n
+Connection: close\r\n
+\r\n
 {"ok":0,"e":"auth"}
 ```
 
@@ -260,12 +264,12 @@ sequenceDiagram
 ## 10. Sex, roster and new children
 - The WHO z-score needs the child's **sex**. Send `sex` 1/2 with every record when you know it (keypad), or rely on the roster the portal pre-registered. With `sex=0` and no registered child the server stores the record, creates a "stub child" and shows **"Needs sex / DOB"** in the portal; the z-score is filled in automatically once staff complete the profile.
 - An unknown birth-certificate number never blocks a visit: it creates a stub child.
-- Gestational age and date of birth are entered in the portal only.
+- Date of birth and name can now come from the device (`dob`, `name` in the record) or from the portal; gestational age is entered in the portal only. If both give a value, the portal's is kept.
 
 ## 11. AT command sequences
 **All sequences below are generic patterns. VERIFY every command, response string and limit against the vendor AT manual before relying on them.**
 
-### 11.1 ESP8266 (AT firmware) on ARIES UART1 (UART0 stays the USB console)
+### 11.1 ESP-01S (ESP8266 AT firmware) on ARIES UART2 (UART0 stays the USB console)
 ```
 AT                                   -> OK
 AT+CWMODE=1                          -> OK              (station mode)

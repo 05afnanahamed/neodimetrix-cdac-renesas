@@ -174,10 +174,10 @@ def revoke(did: int, u: User = Depends(need("admin")), session: Session = Depend
 
 
 # ---- children ----
-def _child_row(c):
-    return {"id": c.id, "bcn_masked": mask_bcn(decrypt(c.bcn_enc)), "sex": c.sex, "dob": c.dob, "is_stub": c.is_stub,
+def _child_row(c, guest=False):
+    return {"id": c.id, "name": "" if guest else c.name, "bcn_masked": mask_bcn(decrypt(c.bcn_enc)), "sex": c.sex, "dob": c.dob, "is_stub": c.is_stub,
             "last_measured_at": c.last_measured_at, "last_w": c.last_w, "last_l": c.last_l,
-            "last_z": None if c.last_z is None else round(c.last_z, 2), "status": c.last_status, "trend": c.last_trend}
+            "last_z": None if c.last_z is None else round(c.last_z, 2), "status": c.last_status, "trend": c.last_trend, "watch": c.last_watch}
 
 
 @router.get("/children")
@@ -185,7 +185,7 @@ def children(q: str = "", status: str = "", trend: bool | None = None, sort: str
              off: int = 0, u: User = Depends(need(*VIEW)), session: Session = Depends(get_session)):
     st = select(Child)
     if q:
-        st = st.where(or_(Child.bcn_last4 == q.strip()[-4:], Child.guardian_name.ilike(f"%{q}%")))
+        st = st.where(or_(Child.bcn_last4 == q.strip()[-4:], Child.guardian_name.ilike(f"%{q}%"), Child.name.ilike(f"%{q}%")))
     if status:
         st = st.where(Child.last_status == status)
     if trend is not None:
@@ -193,7 +193,7 @@ def children(q: str = "", status: str = "", trend: bool | None = None, sort: str
     order = {"recent": Child.last_measured_at.desc().nulls_last(), "z": Child.last_z.asc().nulls_last(), "id": Child.id}.get(sort, Child.id)
     total = session.scalar(select(func.count()).select_from(st.subquery()))
     rows = session.scalars(st.order_by(order).offset(off).limit(min(lim, 200))).all()
-    return {"total": total, "items": [_child_row(c) for c in rows], "notice": NOTICE}
+    return {"total": total, "items": [_child_row(c, u.role == "guest") for c in rows], "notice": NOTICE}
 
 
 @router.get("/children/{cid}")
@@ -203,12 +203,12 @@ def child(cid: int, request: Request, u: User = Depends(need(*VIEW)), session: S
     audit(session, u.email, "child_view", "child", cid)
     session.commit()
     guest = u.role == "guest"
-    return {**_child_row(c), "bcn": mask_bcn(decrypt(c.bcn_enc)) if guest else decrypt(c.bcn_enc),
+    return {**_child_row(c, guest), "bcn": mask_bcn(decrypt(c.bcn_enc)) if guest else decrypt(c.bcn_enc),
             "gestational_age_weeks": c.gestational_age_weeks,
             "guardian_name": "" if guest else c.guardian_name, "guardian_contact": "" if guest else c.guardian_contact, "consent": c.consent,
             "facility_id": c.facility_id, "notice": NOTICE,
             "measurements": [{"id": m.id, "t": m.measured_at_est, "w": m.w, "l": m.l, "mode": m.mode, "z_srv": m.z_srv,
-                              "z_wfa": m.z_wfa, "z_lhfa": m.z_lhfa, "age_days": m.age_days,
+                              "z_wfa": m.z_wfa, "z_lhfa": m.z_lhfa, "z_bfa": m.z_bfa, "age_days": m.age_days,
                               "corrected_age_days": m.corrected_age_days,
                               "z_dev": None if m.z_dev == -32768 else m.z_dev / 100, "status": m.status,
                               "trend": m.trend_flags, "plaus": m.plaus_flags, "mismatch": m.device_mismatch,
@@ -221,6 +221,7 @@ class ChildIn(BaseModel):
     sex: int | None = None
     dob: str | None = None  # YYYY-MM-DD
     gestational_age_weeks: int | None = None
+    name: str | None = None
     guardian_name: str | None = None
     guardian_contact: str | None = None
     consent: bool | None = None
@@ -251,7 +252,7 @@ def create_child(b: ChildIn, u: User = Depends(need(*STAFF)), session: Session =
         raise HTTPException(400, "sex must be 1 (male) or 2 (female)")
     c = Child(bcn_hash=bcn_hash(bcn), bcn_enc=encrypt(bcn), bcn_last4=bcn[-4:], sex=b.sex,
               dob=_parse_dob(b.dob) if b.dob else None, gestational_age_weeks=b.gestational_age_weeks,
-              guardian_name=b.guardian_name or "", guardian_contact=b.guardian_contact or "",
+              name=(b.name or "").strip()[:120], guardian_name=b.guardian_name or "", guardian_contact=b.guardian_contact or "",
               consent=bool(b.consent), consent_at=now() if b.consent else None,
               facility_id=b.facility_id or u.facility_id, is_stub=False)
     session.add(c)
@@ -279,6 +280,8 @@ def patch_child(cid: int, b: ChildIn, u: User = Depends(need(*STAFF)), session: 
             raise HTTPException(400, "gestational age 22-44 weeks")
         redo |= b.gestational_age_weeks != c.gestational_age_weeks
         c.gestational_age_weeks = b.gestational_age_weeks
+    if b.name is not None:
+        c.name = b.name.strip()[:120]
     for f in ("guardian_name", "guardian_contact", "facility_id"):
         if getattr(b, f) is not None:
             setattr(c, f, getattr(b, f))

@@ -25,6 +25,8 @@ typedef struct {
     uint8_t  tq;       /* 0 none, 1 manual, 2 server-synced */
     uint32_t m_ms;     /* monotonic ms since boot when measured */
     char     fw[13];
+    char     name[61]; /* OPTIONAL child name, A-Z a-z 0-9 space . ' / - (no comma, no quote); "" = not sent. Zero the struct first. */
+    uint32_t dob;      /* OPTIONAL date of birth as YYYYMMDD (e.g. 20260423); 0 = not sent */
 } nd_record_t;
 #define ND_TMP_NONE 32767
 
@@ -48,6 +50,10 @@ int nd_parse_ack_json(const char *body, size_t len, nd_ack_t *out, int max);
 int nd_parse_ack_csv(const char *body, size_t len, const uint32_t *seqs, nd_ack_t *out, int max);
 /* History CSV: first line "sex,count", then "t,w,l,z,fl" per line, newest first. Returns rows, sets *sex. -1 on error. */
 int nd_parse_history_csv(const char *body, size_t len, uint8_t *sex, nd_hist_t *out, int max);
+/* Patient profile from the same history response (first line is now "sex,count,dob_yyyymmdd,name").
+ * *dob = 0 and name = "" when the child is unknown or the server is an older version. `name` is always NUL-terminated
+ * and truncated to name_cap-1 bytes. Returns 0 on success, -1 on malformed input (name_cap == 0 or NULL pointers too). */
+int nd_parse_history_profile(const char *body, size_t len, uint32_t *dob, char *name, size_t name_cap);
 
 /* --- rules --------------------------------------------------------------------------------- */
 /* THE rule: remove a record from the SD queue ONLY when its ack is ok (0) or duplicate (1). */

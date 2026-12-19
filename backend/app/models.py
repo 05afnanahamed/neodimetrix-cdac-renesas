@@ -39,6 +39,7 @@ class Child(Base):
     sex: Mapped[int] = mapped_column(Integer, default=0)  # 0 unknown 1 male 2 female
     dob: Mapped[date | None] = mapped_column(Date, nullable=True)
     gestational_age_weeks: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    name: Mapped[str] = mapped_column(String(120), default="")   # child's own name (device keypad or portal)
     guardian_name: Mapped[str] = mapped_column(String(120), default="")
     guardian_contact: Mapped[str] = mapped_column(String(60), default="")
     consent: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -54,6 +55,7 @@ class Child(Base):
     last_z: Mapped[float | None] = mapped_column(Float, nullable=True)
     last_status: Mapped[str] = mapped_column(String(10), default="none")  # none|normal|mam|sam|unknown
     last_trend: Mapped[bool] = mapped_column(Boolean, default=False)
+    last_watch: Mapped[bool] = mapped_column(Boolean, default=False)  # early-watch (small z drop), not an alert
 
 
 class UserChild(Base):
@@ -127,6 +129,7 @@ class Measurement(Base):
     z_srv: Mapped[float | None] = mapped_column(Float, nullable=True)
     z_wfa: Mapped[float | None] = mapped_column(Float, nullable=True)
     z_lhfa: Mapped[float | None] = mapped_column(Float, nullable=True)
+    z_bfa: Mapped[float | None] = mapped_column(Float, nullable=True)   # BMI-for-age (BAZ)
     z_note: Mapped[str] = mapped_column(String(24), default="")
     status: Mapped[str] = mapped_column(String(10), default="unknown")
     srv_flags: Mapped[int] = mapped_column(Integer, default=0)

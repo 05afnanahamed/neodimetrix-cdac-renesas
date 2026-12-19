@@ -3,6 +3,22 @@
 #include <stdlib.h>
 #include <string.h>
 
+static int name_ok(const char *s)
+{
+    size_t i;
+    for (i = 0; i < 60 && s[i]; i++) {                         /* bounded: a non-terminated buffer is never read past 60 bytes */
+        char c = s[i];
+        if (!((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == ' ' || c == '.' || c == '\'' || c == '/' || c == '-')) return 0;
+    }
+    return i > 0 && i < 61 && s[i] == '\0';
+}
+
+static int dob_ok(uint32_t d)
+{
+    uint32_t y = d / 10000u, m = (d / 100u) % 100u, dd = d % 100u;
+    return y >= 1990u && y <= 2100u && m >= 1u && m <= 12u && dd >= 1u && dd <= 31u;
+}
+
 size_t nd_build_batch(char *out, size_t cap, const char *dev, uint32_t mn_ms, const nd_record_t *r, size_t n)
 {
     size_t pos = 0, i;
@@ -19,6 +35,17 @@ size_t nd_build_batch(char *out, size_t cap, const char *dev, uint32_t mn_ms, co
         pos += (size_t)k;
         if (x->tmp_x10 != ND_TMP_NONE) {
             k = snprintf(out + pos, cap - pos, ",\"tmp\":%d", x->tmp_x10);
+            if (k < 0 || (size_t)k >= cap - pos) return 0;
+            pos += (size_t)k;
+        }
+        if (name_ok(x->name)) {                                  /* optional profile: invalid values are left out, never sent */
+            k = snprintf(out + pos, cap - pos, ",\"name\":\"%s\"", x->name);
+            if (k < 0 || (size_t)k >= cap - pos) return 0;
+            pos += (size_t)k;
+        }
+        if (x->dob && dob_ok(x->dob)) {
+            k = snprintf(out + pos, cap - pos, ",\"dob\":\"%04lu-%02lu-%02lu\"", (unsigned long)(x->dob / 10000u),
+                         (unsigned long)((x->dob / 100u) % 100u), (unsigned long)(x->dob % 100u));
             if (k < 0 || (size_t)k >= cap - pos) return 0;
             pos += (size_t)k;
         }
@@ -166,6 +193,29 @@ int nd_parse_history_csv(const char *body, size_t len, uint8_t *sex, nd_hist_t *
         if (p < end) p++;
     }
     return n;
+}
+
+int nd_parse_history_profile(const char *body, size_t len, uint32_t *dob, char *name, size_t name_cap)
+{
+    const char *end, *e;
+    long v;
+    size_t n = 0;
+    if (!body || !dob || !name || name_cap == 0) return -1;
+    *dob = 0; name[0] = '\0';
+    end = body + len;
+    e = parse_long(body, end, &v);                              /* sex */
+    if (!e || e >= end || *e != ',') return -1;
+    e = parse_long(e + 1, end, &v);                             /* count */
+    if (!e) return -1;
+    if (e >= end || *e != ',') return 0;                        /* older server: no profile fields */
+    e = parse_long(e + 1, end, &v);                             /* dob_yyyymmdd (0 = unknown) */
+    if (!e || v < 0) return -1;
+    *dob = (uint32_t)v;
+    if (e < end && *e == ',') {
+        for (e++; e < end && *e != '\r' && *e != '\n' && n + 1 < name_cap; e++) name[n++] = *e;
+        name[n] = '\0';
+    }
+    return 0;
 }
 
 uint32_t nd_backoff_ms(uint8_t attempt)

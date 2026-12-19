@@ -47,11 +47,15 @@ Batch body (flat JSON, short keys, integers only):
 | `tq` | time quality: 0 none, 1 set by hand, 2 synced from the server | 0..3 | no |
 | `m` | monotonic milliseconds since boot when the measurement was taken | uint32 | recommended if `t`=0 |
 | `fw` | firmware version | string <= 12 chars | no |
+| `name` | child's name, so a child registered offline on the device appears with a name in the portal | string 1-60 chars of `A-Z a-z 0-9 space . ' / -` (no comma, no quote); extra spaces are collapsed | no |
+| `dob` | date of birth, so age-based z-scores (weight-for-age, length-for-age, BMI-for-age) work from the first visit | string `YYYY-MM-DD`, between today and 6 years back | no |
+
+`name` and `dob` are **optional profile fields**: send them with the first visit of an offline-registered child (sending them every time is harmless). The server fills them in only when the portal does not have them yet; a value entered by staff in the portal is never overwritten. When DOB or sex becomes known this way, the server re-derives the child's earlier visits. A malformed `name`/`dob` rejects **that record** with code 1 (schema), a future or older-than-6-years `dob` with code 2 (range); the rest of the batch is unaffected. `name` and `dob` are not part of the duplicate check, so a retried record stays a duplicate (`k`=1).
 
 The server builds the record id `uid = <dev>-<seq>` (or `<dev>-<ep>-<seq>`); do not send it. **Strict types:** `"w":"6000"` (a string) or `6000.5` (a float) is rejected with code 1.
 
 **Flags `fl`** (proposed, agree on them): bit0 SAM, bit1 MAM, bit2 TREND_DANGER, bit3 LOW_BATTERY, bit4 UNSTABLE_READING, bit5 SEX_UNKNOWN, bit6 OUT_OF_RANGE, bit7 TEMP_COMPENSATED.
-The server returns its own flags in history (`f`/last column) using the same bits plus bit8 DEVICE_MISMATCH, bit9 TIME_ESTIMATED, bit10 PLAUSIBILITY.
+The server returns its own flags in history (`f`/last column) using the same bits plus bit8 DEVICE_MISMATCH, bit9 TIME_ESTIMATED, bit10 PLAUSIBILITY, bit11 WATCH (early watch: the z-score fell by at least `NDM_TREND_WATCH_Z_DROP`, default 0.5 SD, since the previous visit but less than the danger threshold `NDM_TREND_Z_DROP`, default 1.0 SD; computed by the server only, informational, never raises an alert).
 
 **Per-record acknowledgement `k`:** `0` ok (stored), `1` duplicate (already stored with identical data), `2` rejected. Reason `c` for rejects: `1` schema/type, `2` range (impossible weight/length), `4` conflict (same `seq` but different data), `5` bad birth-certificate number, `6` server error (safe to retry later).
 **Whole-request errors:** `400 json|schema|bcn`, `401 auth|sig`, `403 dev|https`, `413 size|batch`, `429 rate`. Body is `{"ok":0,"e":"<code>"}`.
@@ -83,7 +87,7 @@ Request (CSV response):
 ```
 {{file:05_history_csv.req.http}}
 ```
-Response: first line `sex,count`, then `t,weight_g,length_mm,z_x100,flags` newest first (`z` and flags are the server's). Default 4 visits, maximum 10.
+Response: first line `sex,count,dob_yyyymmdd,name`, then `t,weight_g,length_mm,z_x100,flags` newest first (`z` and flags are the server's). Default 4 visits, maximum 10. `dob_yyyymmdd` is `0` and `name` is empty when the server does not know them (unknown child or not entered yet); the name is last because it may contain spaces, and it never contains a comma. Parsers written for the older `sex,count` header keep working: they stop reading the header line after `count`. `nd_parse_history_profile()` in the firmware kit reads `dob` and `name` (this is what "fetch the patient from the cloud" uses to fill the on-device profile in one call). In the JSON form the same values are `d` and `nm`.
 ```
 {{file:05_history_csv.res.http}}
 ```
@@ -94,7 +98,7 @@ JSON form (`n=2`):
 An unknown birth-certificate number returns `200` with `count 0` (a first visit is normal, not an error).
 
 ### 5.3 `GET /api/v1/device/roster?fmt=csv&lim=100&off=0` (camp roster, download before going offline)
-Header line `facility,total,count,offset`, then `bcn,sex,dob_yyyymmdd,last_weight_g,last_length_mm,last_z_x100,last_status` (status 0 none, 1 normal, 2 MAM, 3 SAM). Page with `off`/`lim` (max 200).
+Header line `facility,total,count,offset` (facility is `0` when the device has none), then `bcn,sex,dob_yyyymmdd,last_weight_g,last_length_mm,last_z_x100,last_status,name` (status 0 none, 1 normal, 2 MAM, 3 SAM; `name` is the last column, may contain spaces, never a comma, empty if unknown; in JSON it is `n`). Page with `off`/`lim` (max 200).
 ```
 {{file:07_roster_csv.res.http}}
 ```
@@ -178,12 +182,12 @@ sequenceDiagram
 ## 10. Sex, roster and new children
 - The WHO z-score needs the child's **sex**. Send `sex` 1/2 with every record when you know it (keypad), or rely on the roster the portal pre-registered. With `sex=0` and no registered child the server stores the record, creates a "stub child" and shows **"Needs sex / DOB"** in the portal; the z-score is filled in automatically once staff complete the profile.
 - An unknown birth-certificate number never blocks a visit: it creates a stub child.
-- Gestational age and date of birth are entered in the portal only.
+- Date of birth and name can now come from the device (`dob`, `name` in the record) or from the portal; gestational age is entered in the portal only. If both give a value, the portal's is kept.
 
 ## 11. AT command sequences
 **All sequences below are generic patterns. VERIFY every command, response string and limit against the vendor AT manual before relying on them.**
 
-### 11.1 ESP8266 (AT firmware) on ARIES UART1 (UART0 stays the USB console)
+### 11.1 ESP-01S (ESP8266 AT firmware) on ARIES UART2 (UART0 stays the USB console)
 ```
 AT                                   -> OK
 AT+CWMODE=1                          -> OK              (station mode)

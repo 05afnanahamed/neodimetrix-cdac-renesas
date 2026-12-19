@@ -1,5 +1,5 @@
 import hashlib, json, logging, re
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from sqlalchemy import func, select
 from .. import events
 from ..clinical import plausibility, who
@@ -11,6 +11,8 @@ from ..security import bcn_hash, encrypt, mask_bcn, norm_bcn
 
 log = logging.getLogger("ndm.ingest")
 BCN_RE = re.compile(r"^[A-Z0-9\-/]{6,20}$")
+NAME_RE = re.compile(r"^[A-Za-z0-9 .'/\-]{1,60}$")   # keypad-friendly; "/" allowed (S/O, D/O); no comma (CSV-safe)
+DOB_MAX_DAYS = 365 * 6                              # same 0-6 year window as the portal
 
 
 class Bad(Exception):
@@ -29,6 +31,33 @@ def _int(d, k, lo, hi, default=None, required=False):
     return v
 
 
+def parse_profile(d: dict):
+    """Optional patient profile sent by an offline-registered device: name (text) and dob (YYYY-MM-DD).
+    Absent or empty -> None. Malformed -> the record is rejected (C_SCHEMA); a future / older-than-6-years DOB -> C_RANGE."""
+    name, dob = d.get("name"), d.get("dob")
+    if name is not None:
+        if not isinstance(name, str):
+            raise Bad(C_SCHEMA)
+        name = " ".join(name.split())
+        if name and not NAME_RE.match(name):
+            raise Bad(C_SCHEMA)
+    if dob is not None:
+        if not isinstance(dob, str):
+            raise Bad(C_SCHEMA)
+        if dob.strip():
+            if not re.match(r"^\d{4}-\d{2}-\d{2}$", dob):
+                raise Bad(C_SCHEMA)
+            try:
+                dob = date.fromisoformat(dob)
+            except ValueError:
+                raise Bad(C_SCHEMA)
+            if dob > date.today() or (date.today() - dob).days > DOB_MAX_DAYS:
+                raise Bad(C_RANGE)
+        else:
+            dob = None
+    return (name or None), dob
+
+
 def parse_record(d: dict, dev_code: str) -> dict:
     if not isinstance(d, dict):
         raise Bad(C_SCHEMA)
@@ -40,6 +69,7 @@ def parse_record(d: dict, dev_code: str) -> dict:
         z=_int(d, "z", -32768, 32767, Z_NONE), fl=_int(d, "fl", 0, 65535, 0),
         t=_int(d, "t", 0, 2**32 - 1, 0), tq=_int(d, "tq", 0, 3, 0), m=_int(d, "m", 0, 2**32 - 1, None),
     )
+    r["name"], r["dob"] = parse_profile(d)
     bcn = d.get("bcn")
     fw = d.get("fw", "")
     if not isinstance(bcn, str):
@@ -73,11 +103,32 @@ def get_or_create_child(session, device, r):
     c = session.scalar(select(Child).where(Child.bcn_hash == h))
     if c is None:
         c = Child(bcn_hash=h, bcn_enc=encrypt(r["bcn"]), bcn_last4=r["bcn"][-4:], sex=r["sex"],
-                  facility_id=device.facility_id, is_stub=True)
+                  name=r["name"] or "", dob=r["dob"], facility_id=device.facility_id, is_stub=True)
         session.add(c)
         session.flush()
         log.info("stub child created %s", mask_bcn(r["bcn"]))
     return c
+
+
+def apply_profile(child, r) -> bool:
+    """Fill name / DOB / sex that the child record still lacks. Never overwrite what staff entered in the portal
+    (a different value is only logged). Returns True when sex or DOB was newly learned (older visits need re-deriving)."""
+    learned = False
+    if r["name"]:
+        if not child.name:
+            child.name = r["name"]
+        elif child.name != r["name"]:
+            log.info("device name differs from portal name for child %s (kept portal value)", child.id)
+    if r["dob"]:
+        if child.dob is None:
+            child.dob, learned = r["dob"], True
+        elif child.dob != r["dob"]:
+            log.info("device DOB differs from portal DOB for child %s (kept portal value)", child.id)
+    if child.sex == 0 and r["sex"] in (1, 2):
+        child.sex, learned = r["sex"], True
+    if child.is_stub and child.sex in (1, 2) and child.dob:
+        child.is_stub = False
+    return learned
 
 
 def _ages(child, t_est):
@@ -96,6 +147,7 @@ def analyze(session, child, *, w, l, mode, sex_rec, t_est, z_dev, fl_dev, t_flag
     zr = who.compute_wfl(session, child.sex, l, w, mode, corr)
     zwfa = who.compute_wfa(session, child.sex, w, corr) if corr is not None else None
     zlh = who.compute_lhfa(session, child.sex, l, mode, corr) if corr is not None else None
+    zbfa = who.compute_bfa(session, child.sex, w, l, mode, corr) if corr is not None else None
     status = who.status_from_z(zr.z)
     q = select(Measurement).where(Measurement.child_id == child.id, Measurement.measured_at_est < t_est)
     if self_id:
@@ -115,6 +167,8 @@ def analyze(session, child, *, w, l, mode, sex_rec, t_est, z_dev, fl_dev, t_flag
         plaus.append("WFA_Z_EXTREME")
     if zlh is not None and abs(zlh) > 6:
         plaus.append("LHFA_Z_EXTREME")
+    if zbfa is not None and abs(zbfa) > 5:
+        plaus.append("BFA_Z_EXTREME")
     if mode == 1 and age is not None and age < 274:
         plaus.append("STANDING_UNDER_9M")
     pts = [Point(p.measured_at_est, p.w, p.l, p.z_srv) for p in reversed(prevs)] + [Point(t_est, w, l, zr.z)]
@@ -123,13 +177,14 @@ def analyze(session, child, *, w, l, mode, sex_rec, t_est, z_dev, fl_dev, t_flag
     f = 0
     f |= FL_SAM if status == "sam" else FL_MAM if status == "mam" else 0
     f |= FL_TREND_DANGER if tr["danger"] else 0
+    f |= FL_WATCH if tr["watch"] else 0
     f |= (fl_dev & (FL_LOW_BATTERY | FL_UNSTABLE)) | (FL_SEX_UNKNOWN if zr.note == "needs_sex" else 0)
     f |= FL_OUT_OF_RANGE if zr.note == "out_of_table" or "W_RANGE" in plaus or "L_RANGE" in plaus else 0
     f |= FL_DEVICE_MISMATCH if mismatch else 0
     f |= FL_TIME_ESTIMATED if t_flag else 0
     f |= FL_PLAUSIBILITY if plaus else 0
     return dict(age_days=age, corrected_age_days=corr, indicator=zr.indicator, z_srv=zr.z, z_note=zr.note,
-                z_wfa=zwfa, z_lhfa=zlh, status=status, srv_flags=f, trend_flags=",".join(tr["flags"]),
+                z_wfa=zwfa, z_lhfa=zlh, z_bfa=zbfa, status=status, srv_flags=f, trend_flags=",".join(tr["flags"]),
                 plaus_flags=",".join(plaus), device_mismatch=bool(mismatch), who_ref=who.WHO_REF)
 
 
@@ -150,6 +205,7 @@ def refresh_child_latest(session, child):
     child.last_measurement_id, child.last_measured_at = m.id, m.measured_at_est
     child.last_w, child.last_l, child.last_z = m.w, m.l, m.z_srv
     child.last_status, child.last_trend = m.status, bool(m.trend_flags)
+    child.last_watch = bool(m.srv_flags & FL_WATCH) and not m.trend_flags
     active = {"SAM": m.status == "sam", "MAM": m.status == "mam", "TREND": bool(m.trend_flags)}
     for typ, on in active.items():
         if on:
@@ -179,9 +235,9 @@ def process_record(session, device, batch, r, mn, received_at):
     ex = session.scalar(select(Measurement).where(Measurement.uid == r["uid"]))
     if ex:
         return (K_DUP, C_NONE) if ex.payload_hash == r["hash"] else (K_REJ, C_CONFLICT)
+    existed = session.scalar(select(Child.id).where(Child.bcn_hash == bcn_hash(r["bcn"]))) is not None
     child = get_or_create_child(session, device, r)
-    if child.sex == 0 and r["sex"] in (1, 2):
-        child.sex = r["sex"]
+    learned = apply_profile(child, r)
     t_est, t_flag = estimate_time(r, mn, received_at)
     a = analyze(session, child, w=r["w"], l=r["l"], mode=r["mode"], sex_rec=r["sex"], t_est=t_est,
                 z_dev=r["z"], fl_dev=r["fl"], t_flag=t_flag)
@@ -195,6 +251,8 @@ def process_record(session, device, batch, r, mn, received_at):
     device.battery_mv = r["bat"] or device.battery_mv
     device.firmware = r["fw"] or device.firmware
     session.commit()
+    if learned and existed:      # sex / DOB just became known: re-derive this child's earlier visits too
+        recompute_child(session, child)
     return K_OK, C_NONE
 
 

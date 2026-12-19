@@ -25,6 +25,7 @@ def _load(name, xcol):
 
 WFL, WFH = _load("wflanthro", "length"), _load("wfhanthro", "height")
 WEI, LEN = _load("weianthro", "age"), _load("lenanthro", "age")
+BMI = _load("bmianthro", "age")
 
 
 def _z(y, l, m, s):                                   # compute_zscore
@@ -71,6 +72,16 @@ def who_lfa(sex, lenhei_cm, unit, age_days):
         lenhei_cm -= 0.7
     r = LEN.get((sex, age_days))
     return None if r is None else _z(lenhei_cm, *r)
+
+
+def who_bfa(sex, weight_kg, lenhei_cm, unit, age_days):
+    """anthro: cbmi = weight / (adjusted length in m)^2, then the adjusted (tail-corrected) z-score on bmianthro."""
+    if unit == "h" and age_days < 731:
+        lenhei_cm += 0.7
+    if unit == "l" and age_days >= 731:
+        lenhei_cm -= 0.7
+    r = BMI.get((sex, age_days))
+    return None if r is None else _z_adj(weight_kg / ((lenhei_cm / 100) ** 2), *r)
 
 
 @pytest.fixture(scope="module")

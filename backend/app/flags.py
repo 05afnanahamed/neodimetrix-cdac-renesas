@@ -12,6 +12,7 @@ FL_TEMP_COMPENSATED = 1 << 7
 FL_DEVICE_MISMATCH = 1 << 8
 FL_TIME_ESTIMATED = 1 << 9
 FL_PLAUSIBILITY = 1 << 10
+FL_WATCH = 1 << 11          # early-watch: z dropped >= NDM_TREND_WATCH_Z_DROP but < NDM_TREND_Z_DROP (informational, no alert)
 
 # per-record result codes
 K_OK, K_DUP, K_REJ = 0, 1, 2

@@ -72,16 +72,16 @@ export default function Children() {
             <thead><tr><th className={th}>Child (BCN)</th><th className={th}>Sex</th><th className={th}>Last visit</th><th className={th}>Weight kg</th><th className={th}>Length cm</th><th className={th}>z</th><th className={th}>Status</th></tr></thead>
             <tbody>{data.data.items.map((c: any) => (
               <tr key={c.id} className="hover:bg-muted/60">
-                <td className={td}><Link className="font-medium text-accent underline" to={`/children/${c.id}`}>{c.bcn_masked}</Link>{c.is_stub && <span className="ml-2 text-caption text-sub">(stub)</span>}</td>
+                <td className={td}><Link className="font-medium text-accent underline" to={`/children/${c.id}`}>{c.bcn_masked}</Link>{c.name && <span className="ml-2 text-sub">{c.name}</span>}{c.is_stub && <span className="ml-2 text-caption text-sub">(stub)</span>}</td>
                 <td className={td}>{sexText(c.sex)}</td><td className={td}>{fmtDate(c.last_measured_at)}</td><td className={td}>{kg(c.last_w)}</td>
                 <td className={td}>{c.last_l ? (c.last_l / 10).toFixed(1) : "-"}</td><td className={td}>{z2(c.last_z)}</td>
-                <td className={td}><span className="inline-flex items-center gap-2"><StatusBadge status={c.status} />{c.trend && <StatusBadge status="trend" />}</span></td>
+                <td className={td}><span className="inline-flex items-center gap-2"><StatusBadge status={c.status} />{c.trend ? <StatusBadge status="trend" /> : c.watch ? <StatusBadge status="watch" /> : null}</span></td>
               </tr>))}</tbody></table></TableWrap></div>
           <ul className="grid gap-2 md:hidden">{data.data.items.map((c: any) => (
             <li key={c.id}><Link to={`/children/${c.id}`} className="block rounded-lg border border-line bg-surface p-4">
-              <div className="flex items-center justify-between"><b>{c.bcn_masked}</b><span className="text-caption text-sub">{fmtDate(c.last_measured_at)}</span></div>
+              <div className="flex items-center justify-between"><b>{c.bcn_masked}</b>{c.name && <span className="ml-2 text-sub">{c.name}</span>}<span className="ml-auto text-caption text-sub">{fmtDate(c.last_measured_at)}</span></div>
               <div className="mt-1 text-caption text-sub">{sexText(c.sex)} · {kg(c.last_w)} kg · z {z2(c.last_z)}</div>
-              <div className="mt-2 flex flex-wrap gap-2"><StatusBadge status={c.status} />{c.trend && <StatusBadge status="trend" />}</div></Link></li>))}</ul>
+              <div className="mt-2 flex flex-wrap gap-2"><StatusBadge status={c.status} />{c.trend ? <StatusBadge status="trend" /> : c.watch ? <StatusBadge status="watch" /> : null}</div></Link></li>))}</ul>
           <div className="mt-4 flex items-center justify-between text-sub">
             <span>{data.data.total} children</span>
             <span className="flex items-center gap-2"><Button v="outline" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous</Button><span>Page {page + 1}</span>

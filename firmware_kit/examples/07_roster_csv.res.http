@@ -1,9 +1,9 @@
 HTTP/1.1 200 OK
-date: Mon, 14 Dec 2026 00:52:01 GMT
+date: Sat, 19 Dec 2026 05:15:11 GMT
 cache-control: no-store
-content-length: 42
+content-length: 60
 content-type: text/plain; charset=utf-8
 Connection: close
 
-None,1,1,0
-EX0000000001,1,0,6150,601,26,1
+0,1,1,0
+EX0000000001,1,20260423,6150,601,26,1,Example Child

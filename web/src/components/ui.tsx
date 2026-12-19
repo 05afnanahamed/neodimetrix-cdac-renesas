@@ -3,7 +3,7 @@ import * as Popover from "@radix-ui/react-popover";
 import { cva, type VariantProps } from "class-variance-authority";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
-import { AlertOctagon, AlertTriangle, CheckCircle2, HelpCircle, Info, TrendingDown, X } from "lucide-react";
+import { AlertOctagon, AlertTriangle, CheckCircle2, Eye, HelpCircle, Info, TrendingDown, X } from "lucide-react";
 import { createContext, forwardRef, ReactNode, useCallback, useContext, useState } from "react";
 
 export const cn = (...a: ClassValue[]) => twMerge(clsx(a));
@@ -57,6 +57,7 @@ const S: Record<string, { label: string; cls: string; Icon: any }> = {
   unknown: { label: "Needs sex / DOB", cls: "text-sub bg-muted border-line", Icon: HelpCircle },
   none: { label: "No visit", cls: "text-sub bg-muted border-line", Icon: HelpCircle },
   trend: { label: "Trend warning", cls: "text-warn bg-warn/10 border-warn/40", Icon: TrendingDown },
+  watch: { label: "Watch", cls: "text-sub bg-muted border-line", Icon: Eye },   // early watch: small z drop, informational, no alert
 };
 export function StatusBadge({ status, className }: { status: string; className?: string }) {
   const s = S[status] || S.unknown;

@@ -57,7 +57,9 @@ _REC_DOC = {"type": "object", "required": ["seq", "bcn", "w", "l"], "properties"
     "tmp": {"type": "integer", "description": "C x10"}, "bat": {"type": "integer", "description": "mV"},
     "z": {"type": "integer", "description": "device WFL z x100; -32768 = not computed"},
     "fl": {"type": "integer"}, "t": {"type": "integer"}, "tq": {"type": "integer"},
-    "m": {"type": "integer", "description": "ms since boot"}, "fw": {"type": "string"}}}
+    "m": {"type": "integer", "description": "ms since boot"}, "fw": {"type": "string"},
+    "name": {"type": "string", "description": "optional child name, <=60 chars of A-Z a-z 0-9 space . ' / -  (no comma)"},
+    "dob": {"type": "string", "description": "optional date of birth YYYY-MM-DD (0-6 years back)"}}}
 _BATCH_DOC = {"requestBody": {"required": True, "content": {"application/json": {"schema": {
     "type": "object", "required": ["dev", "r"], "properties": {
         "dev": {"type": "string"}, "mn": {"type": "integer", "description": "device monotonic ms at send time"},
@@ -103,6 +105,15 @@ async def post_records(request: Request, fmt: str = "json", dev: Device = Depend
     return reply({"ok": 1, "ts": now(), "r": items})
 
 
+def _csv_text(s: str) -> str:
+    """Names may come from the portal (any characters): keep device CSV lines parseable."""
+    return " ".join((s or "").replace(",", " ").split())
+
+
+def _dob_int(c) -> int:
+    return int(c.dob.strftime("%Y%m%d")) if c and c.dob else 0
+
+
 def _history(session, bcn, n, fmt):
     bcn = norm_bcn(bcn)
     if not BCN_RE.match(bcn):
@@ -114,12 +125,14 @@ def _history(session, bcn, n, fmt):
         rows = session.scalars(select(Measurement).where(Measurement.child_id == c.id)
                                .order_by(Measurement.measured_at_est.desc()).limit(n)).all()
     sex = c.sex if c else 0
+    dob, name = _dob_int(c), (c.name if c else "")
 
     def zx(m):
         return Z_NONE if m.z_srv is None else int(round(m.z_srv * 100))
     if fmt == "csv":
-        return csv_reply([f"{sex},{len(rows)}"] + [f"{m.measured_at_est},{m.w},{m.l},{zx(m)},{m.srv_flags}" for m in rows])
-    return reply({"x": sex, "n": len(rows), "h": [{"t": m.measured_at_est, "w": m.w, "l": m.l, "z": zx(m),
+        # header: sex,count,dob_yyyymmdd,name  (name last: it may contain spaces). Older parsers read the first two fields only.
+        return csv_reply([f"{sex},{len(rows)},{dob},{_csv_text(name)}"] + [f"{m.measured_at_est},{m.w},{m.l},{zx(m)},{m.srv_flags}" for m in rows])
+    return reply({"x": sex, "n": len(rows), "d": dob, "nm": name, "h": [{"t": m.measured_at_est, "w": m.w, "l": m.l, "z": zx(m),
                                                    "f": m.srv_flags} for m in rows]})
 
 
@@ -153,10 +166,10 @@ def roster(facility: int | None = None, off: int = 0, lim: int = 100, fmt: str =
     def row(c):
         d = int(c.dob.strftime("%Y%m%d")) if c.dob else 0
         z = Z_NONE if c.last_z is None else int(round(c.last_z * 100))
-        return decrypt(c.bcn_enc), c.sex, d, c.last_w or 0, c.last_l or 0, z, code.get(c.last_status, 0)
+        return decrypt(c.bcn_enc), c.sex, d, c.last_w or 0, c.last_l or 0, z, code.get(c.last_status, 0), c.name or ""
     if fmt == "csv":
-        return csv_reply([f"{fac},{total},{len(kids)},{off}"] + [",".join(map(str, row(c))) for c in kids])
-    return reply({"fac": fac, "tot": total, "off": off, "c": [dict(zip(("b", "x", "d", "w", "l", "z", "s"), row(c))) for c in kids]})
+        return csv_reply([f"{fac or 0},{total},{len(kids)},{off}"] + [",".join(str(v) if i < 7 else _csv_text(v) for i, v in enumerate(row(c))) for c in kids])
+    return reply({"fac": fac, "tot": total, "off": off, "c": [dict(zip(("b", "x", "d", "w", "l", "z", "s", "n"), row(c))) for c in kids]})
 
 
 @router.post("/heartbeat", summary="Battery / queue depth / firmware")

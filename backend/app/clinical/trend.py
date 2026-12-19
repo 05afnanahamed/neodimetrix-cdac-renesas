@@ -25,7 +25,7 @@ def _slope(pts):
 
 def evaluate_trend(points: list[Point]) -> dict:
     """points: chronological, last = current visit."""
-    out = {"flags": [], "danger": False, "details": {}}
+    out = {"flags": [], "danger": False, "watch": False, "details": {}}
     if len(points) < 2:
         return out
     cur, prev = points[-1], points[-2]
@@ -53,4 +53,8 @@ def evaluate_trend(points: list[Point]) -> dict:
                 elif cur.z >= S.mam_z and pred < S.mam_z:
                     out["flags"].append("PROJ_MAM")
     out["danger"] = bool(out["flags"])
+    # early watch: a smaller z drop than the danger threshold. Informational only: never an alert, never in "flags".
+    if (not out["danger"] and cur.z is not None and prev.z is not None
+            and (prev.z - cur.z) >= S.trend_watch_z_drop):
+        out["watch"] = True
     return out

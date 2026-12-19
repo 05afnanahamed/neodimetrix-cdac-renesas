@@ -8,7 +8,8 @@ from pathlib import Path
 D = Path(__file__).resolve().parent.parent / "data" / "who"
 SRC = D / "official"
 # (file, x column, output prefix, header name)
-JOBS = [("wfhanthro", "height", "wfh", "Height"), ("weianthro", "age", "wfa", "Day"), ("lenanthro", "age", "lhfa", "Day")]
+JOBS = [("wfhanthro", "height", "wfh", "Height"), ("weianthro", "age", "wfa", "Day"), ("lenanthro", "age", "lhfa", "Day"),
+        ("bmianthro", "age", "bfa", "Day")]
 
 
 def main():

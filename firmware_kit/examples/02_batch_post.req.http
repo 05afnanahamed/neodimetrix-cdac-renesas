@@ -3,6 +3,6 @@ Host: 127.0.0.1:8002
 Connection: close
 Authorization: Bearer ndm_EXAMPLE_TOKEN_REDACTED
 Content-Type: application/json
-Content-Length: 302
+Content-Length: 344
 
-{"dev":"RA6E201","mn":3000,"r":[{"seq":1,"bcn":"EX0000000001","sex":1,"w":5200,"l":580,"mode":0,"bat":3870,"z":-40,"fl":0,"t":1793580722,"tq":2,"m":1000,"fw":"0.9.1"},{"seq":2,"bcn":"EX0000000001","sex":1,"w":5700,"l":590,"mode":0,"bat":3870,"z":-2,"fl":0,"t":1795395122,"tq":2,"m":2000,"fw":"0.9.1"}]}
+{"dev":"RA6E201","mn":3000,"r":[{"seq":1,"bcn":"EX0000000001","sex":1,"w":5200,"l":580,"mode":0,"bat":3870,"z":-40,"fl":0,"t":1794028512,"tq":2,"m":1000,"fw":"0.9.1","name":"Example Child","dob":"2026-04-23"},{"seq":2,"bcn":"EX0000000001","sex":1,"w":5700,"l":590,"mode":0,"bat":3870,"z":-2,"fl":0,"t":1795842912,"tq":2,"m":2000,"fw":"0.9.1"}]}

@@ -136,6 +136,26 @@ def compute_lhfa(session, sex, length_mm, mode, age_days):
     return None if row is None else lms.z_raw(mm / 10.0, *row)
 
 
+def compute_bfa(session, sex, weight_g, length_mm, mode, age_days):
+    """BMI-for-age z (BAZ), WHO anthro: BMI = weight / (adjusted length in m)^2, same 0.7 cm lying/standing
+    adjustment as length-for-age, and the same +/-3 SD tail adjustment as weight-for-age."""
+    if not tables.loaded:
+        tables.load(session)
+    x = _age_x(age_days)
+    if sex not in (1, 2) or x is None or weight_g <= 0 or length_mm <= 0:
+        return None
+    mm = length_mm
+    if age_days < WFL_MAX_DAYS and mode == 1:
+        mm += LYING_STANDING_MM
+    elif age_days >= WFL_MAX_DAYS and mode == 0:
+        mm -= LYING_STANDING_MM
+    row = tables.get("bfa", sex, x)
+    if row is None:
+        return None
+    bmi = (weight_g / 1000.0) / ((mm / 1000.0) ** 2)
+    return lms.z_who(bmi, *row)
+
+
 def curves(session, indicator, sex, max_points=70):
     """SD curves (-3..+3) for charts. x in cm (wfl/wfh) or months (wfa/lhfa); y in kg or cm."""
     if not tables.loaded:

@@ -13,7 +13,8 @@ DATA = Path(__file__).resolve().parent.parent / "data" / "who"
 AUTO = [("wfl", 1, "wfl_boys.xlsx", 10), ("wfl", 2, "wfl_girls.xlsx", 10),
         ("wfh", 1, "wfh_boys.csv", 10), ("wfh", 2, "wfh_girls.csv", 10),
         ("wfa", 1, "wfa_boys.csv", 30.4375), ("wfa", 2, "wfa_girls.csv", 30.4375),
-        ("lhfa", 1, "lhfa_boys.csv", 30.4375), ("lhfa", 2, "lhfa_girls.csv", 30.4375)]
+        ("lhfa", 1, "lhfa_boys.csv", 30.4375), ("lhfa", 2, "lhfa_girls.csv", 30.4375),
+        ("bfa", 1, "bfa_boys.csv", 30.4375), ("bfa", 2, "bfa_girls.csv", 30.4375)]
 # For each entry the importer also accepts the other extension (.xlsx <-> .csv) if the listed file is absent.
 
 

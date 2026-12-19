@@ -51,9 +51,10 @@ export default function ChildProfile() {
       <Link to="/children" className="mb-4 inline-flex min-h-11 items-center gap-1 text-accent underline"><ArrowLeft size={16} aria-hidden /> All children</Link>
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-display">{c.bcn}</h1>
+          <h1 className="text-display">{c.name || c.bcn}</h1>
+          {c.name && <div className="text-sub">BCN {c.bcn}</div>}
           <div className="mt-1 flex flex-wrap items-center gap-2 text-sub">
-            {sexText(c.sex)} · DOB {c.dob || "unknown"}{c.gestational_age_weeks ? ` · ${c.gestational_age_weeks} wk gestation` : ""} · <StatusBadge status={c.status} />{c.trend && <StatusBadge status="trend" />}
+            {sexText(c.sex)} · DOB {c.dob || "unknown"}{c.gestational_age_weeks ? ` · ${c.gestational_age_weeks} wk gestation` : ""} · <StatusBadge status={c.status} />{c.trend ? <StatusBadge status="trend" /> : c.watch ? <StatusBadge status="watch" /> : null}
           </div>
         </div>
         <div className="flex flex-wrap gap-2">

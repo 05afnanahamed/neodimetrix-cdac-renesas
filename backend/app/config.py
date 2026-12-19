@@ -47,6 +47,7 @@ class Settings(BaseSettings):
     preterm_ga_cutoff_weeks: int = 37
     # --- trend engine: ALL NEED CLINICAL VALIDATION ---
     trend_z_drop: float = 1.0
+    trend_watch_z_drop: float = 0.5   # early "watch": z fell by this much since the last visit but less than trend_z_drop
     trend_weight_loss_pct: float = 2.0
     trend_stagnation_days: int = 14
     trend_stagnation_min_gain_g: int = 50
