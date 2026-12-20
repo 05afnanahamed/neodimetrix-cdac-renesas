@@ -1,0 +1,8 @@
+﻿# NEO DIMETRIX ARIES v3.0 - Ignore secrets & build artifacts
+include/config.h
+config.txt
+*.bin
+*.elf
+*.hex
+*.zip
+test/test_all.exe

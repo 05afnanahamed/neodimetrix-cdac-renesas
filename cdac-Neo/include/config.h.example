@@ -1,0 +1,71 @@
+﻿#ifndef NDM_CONFIG_H
+#define NDM_CONFIG_H
+
+// ============================================================================
+// NEO DIMETRIX (NDM) - ARIES v3.0 Hardware & System Configuration
+// Copy this file to config.h (or override via /NEO_DIMETRIX/config.txt on SD).
+// NEVER commit real Wi-Fi passwords, device tokens, or HMAC secrets.
+// ============================================================================
+
+#define NDM_FW_VERSION          "1.0.0-aries"
+#define NDM_DEVICE_CODE         "ARIES01"
+
+// --- Pin Map: ARIES v3.0 rev 1.1 (VEGA THEJAS32, 3.3V I/O) ---
+// HX711 Load Cell (GPIO bit-bang)
+#define PIN_HX711_DT            16   // J10_11
+#define PIN_HX711_SCK           17   // J10_9
+
+// VL53L0X ToF Height Sensor (I2C1: SCL=J1_1, SDA=J1_2)
+#define PIN_VL53_XSHUT          9
+
+// microSD Card (SPI1 on J7; sketch MUST define SPIClass SPI(1);)
+#define PIN_SD_CS               10
+
+// ESP-01S Wi-Fi Bridge (UART2 on J5)
+#define PIN_ESP_EN              8    // J2_6 (10k pull-down to GND)
+
+// Onboard RGB LED (active-low)
+#define PIN_LED_GREEN           22
+#define PIN_LED_BLUE            23
+#define PIN_LED_RED             24
+
+// --- I2C Addresses (I2C0: SDA=J10_10, SCL=J10_12) ---
+#define I2C_ADDR_OLED           0x3C // SSD1306 128x64
+#define I2C_ADDR_KEYPAD         0x20 // PCF8574 HW-171 (A0-A2 LOW)
+#define I2C_ADDR_RTC            0x68 // DS3231
+#define I2C_ADDR_VL53L0X        0x29 // On I2C1
+
+// --- ARIES Core 1.1.3 Wire & Memory Safety ---
+#define NDM_WIRE_CHUNK_BYTES    8    // Max 16-byte Wire buffer: 1 ctrl + 8 pixel bytes
+#define NDM_MAX_BATCH_RECORDS   10   // Fits comfortably in 3 KB static HTTP buffer
+#define NDM_HTTP_TIMEOUT_MS     45000UL // Tolerates Render free-tier 30-60s cold start
+#define NDM_HELLO_TIMEOUT_MS    500UL
+
+// --- Clinical & Measurement Bounds ---
+#define NDM_LEN_MIN_MM          450  // 45.0 cm (WHO WFL start)
+#define NDM_LEN_MAX_MM          1100 // 110.0 cm (WHO WFL end)
+#define NDM_WEIGHT_MIN_G        1500 // 1.500 kg
+#define NDM_WEIGHT_MAX_G        8000 // 8.000 kg (10kg cell safety limit w/ tray)
+#define NDM_MEASURE_WINDOW_MS   60000UL // 1-minute non-blocking acquisition window
+
+// --- EWMA Filter Constants (preserved from reference drivers) ---
+#define NDM_WEIGHT_EWMA_ALPHA   0.20f
+#define NDM_HEIGHT_EWMA_ALPHA   0.25f
+
+// --- Default Cloud Settings (override via SD /NEO_DIMETRIX/config.txt) ---
+#define NDM_DEFAULT_WIFI_SSID   "YOUR_WIFI_SSID"
+#define NDM_DEFAULT_WIFI_PASS   "YOUR_WIFI_PASSWORD"
+#define NDM_DEFAULT_API_HOST    "neodimetrix-aries.onrender.com"
+#define NDM_DEFAULT_API_PORT    443
+#define NDM_DEFAULT_USE_TLS     1
+#define NDM_DEFAULT_API_TOKEN   "ndm_REPLACE_WITH_DEVICE_TOKEN"
+#define NDM_TZ_OFFSET_MIN       330  // IST (+05:30)
+
+// --- Trend Thresholds (Two-tier: Early Watch + Server-Aligned Danger) ---
+#define NDM_TREND_WATCH_DZ      0.50f // Early attention: -0.5 SD drop or monotonic drift
+#define NDM_TREND_DANGER_DZ     1.00f // Server-aligned: -1.0 SD drop
+#define NDM_TREND_WLOSS_PCT     2.00f // Server-aligned: >= 2% weight loss
+#define NDM_TREND_STAG_DAYS     14    // Server-aligned: < 50g gain in 14 days
+#define NDM_TREND_STAG_GAIN_G   50
+
+#endif // NDM_CONFIG_H
